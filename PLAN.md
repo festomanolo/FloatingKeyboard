@@ -177,7 +177,8 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
     from English.
 - **API** (C ABI via `cbindgen`, or UniFFI):
   - `fk_engine_load(path)`
-  - `fk_next_char_probs(context_utf8, out[27])` (a–z plus "other")
+  - `fk_next_char_probs(context_utf8, out[27])` (a–z plus "other"; blended across languages)
+  - `fk_set_language(auto | en | sw)`
   - `fk_reset_context()`
   - Called once per keystroke. Target **< 50 µs**, no allocation in steady state.
 - **Context:** the letters this app typed since the last focus change, click, arrow key or
