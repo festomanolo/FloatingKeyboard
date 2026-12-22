@@ -16,8 +16,10 @@ Phases, in the order I propose to build them:
 | 3 | **Invisible key resizing** | M–L | 0, Rust engine |
 | 4 | Layout per app | M | 2 |
 | 5 | On-device suggestions | M–L | 3 (same engine) |
-| 6 | Phone/iPad as the keyboard | L | 4 |
-| 7 | Accessibility input (dwell, switch scanning) | M–L | 5 |
+| 6 | Accessibility input (dwell, switch scanning) | M–L | 5 |
+
+Languages: **English and Kiswahili**, both from the start (see 3.2).
+Dropped: the phone/iPad companion app (decided 2026-12-22).
 
 ---
 
