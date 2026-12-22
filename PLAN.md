@@ -207,3 +207,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 - Settings: an editor to add an app, pick keys for the row, and reorder by drag.
 - Replaces the current "excluded apps" list (an excluded app becomes a profile with
   `autoShow: false`), with a one-time migration.
+
+---
+
+## Phase 5: On-device suggestions
+
+- A **suggestion strip** of three candidates above the keys. Tapping one replaces the
+  current partial word.
+- **Reading the text** (Accessibility): on the focused element, read `kAXValueAttribute` and
+  `kAXSelectedTextRangeAttribute`, then take up to 200 characters before the cursor.
+  - Never in secure fields.
+  - Fall back to this app's own typed buffer where AX returns nothing (many Electron and web
+    apps).
+- **Inserting:** send backspaces for the partial word, then the word as a Unicode string
+  (`sendUnicodeCharacter` already exists). Setting `kAXSelectedTextAttribute` directly is
+  more exact where supported.
+- **Engine:**
+  - Step 1 is the cheap baseline: `NSSpellChecker.completions(forPartialWordRange:…)`. It's
+    free, local and multilingual.
+  - Step 2: word unigram/bigram ranking in `fk-engine` (the same data as Phase 3), plus an
