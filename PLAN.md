@@ -168,7 +168,13 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   manual EN / SW / Auto setting overrides this.
 - **Kiswahili specifics:**
   - Words are built from prefixes and suffixes (*ni-na-ku-penda*, *wa-li-ki-soma*), so a list
-  < 3 MB). English first; the format allows more languages.
+    of whole words misses many real forms. The **character n-gram** model handles this well:
+    it predicts letter by letter inside prefix chains it has seen.
+  - Letter statistics differ from English (`q` and `x` almost never appear; `c` almost only
+    in `ch`; many words end in vowels). This is why the models must stay separate rather than
+    trained on one mixed list.
+  - Test text: held-out Kiswahili sentences in the Phase 3.4 harness, reported separately
+    from English.
 - **API** (C ABI via `cbindgen`, or UniFFI):
   - `fk_engine_load(path)`
   - `fk_next_char_probs(context_utf8, out[27])` (a–z plus "other")
