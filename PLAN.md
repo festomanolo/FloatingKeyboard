@@ -256,11 +256,6 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 
 ---
 
-- The phone shows the Touch layout plus a **trackpad area**.
-- Mac side: a `RemoteInputServer` listens only while pairing or paired is turned on, and
-  shows a menu-bar indicator while a phone is connected.
-- Needs an Apple Developer account and App Store or TestFlight distribution.
-- macOS Universal Control already covers an iPad next to a Mac; the angle here is **phone as
   keyboard plus trackpad**.
 
 ---
