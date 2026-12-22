@@ -256,11 +256,6 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 
 ---
 
-- **Pairing:** the Mac shows a QR code with a one-time key. The phone scans it, and both
-  sides set up **TLS with a pre-shared key** (Network.framework `NWProtocolTLS` PSK).
-  Discovery uses Bonjour (`_floatingkb._tcp`).
-- **Protocol:** small messages (`key down/up + keycode + modifiers`, `text`, `cursor drag`).
-  The Mac side reuses `KeyEventSender`.
 - The phone shows the Touch layout plus a **trackpad area**.
 - Mac side: a `RemoteInputServer` listens only while pairing or paired is turned on, and
   shows a menu-bar indicator while a phone is connected.
