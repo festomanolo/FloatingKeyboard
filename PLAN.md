@@ -156,7 +156,12 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 ### 3.2 Language engine (Rust crate `fk-engine`)
 - Next-character probabilities from a **character 6-gram model** combined with a
   **word-prefix trie**: if the current word is "keyb", `o` is very likely.
-- **Training data:** a bundled word-frequency list (licence to be confirmed, for example a
+- **Languages: English and Kiswahili.** One model file per language, built at **build
+  time** into a compact binary (target < 3 MB each). Licences must be confirmed before
+  bundling. Candidates:
+  - English: a public-domain or CC-BY word-frequency list.
+  - Kiswahili: the Leipzig Corpora Collection Swahili corpus (CC BY), or Kiswahili
+    Wikipedia (CC BY-SA, which has attribution and share-alike duties to check).
   public-domain or CC-BY list), built at **build time** into a compact binary (target
   < 3 MB). English first; the format allows more languages.
 - **API** (C ABI via `cbindgen`, or UniFFI):
