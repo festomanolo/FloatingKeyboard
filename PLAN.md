@@ -131,3 +131,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 `r` after "th" goes to `e`.
 
 ### 3.1 Hit-testing (Swift)
+- One `KeyHitTester` owns every key's visual rectangle and decides which key a touch hits.
+  Keys become views that only draw. Their press state is driven by the hit tester.
+- **Decision rule (Bayesian, like the iOS keyboard):** for a touch at `p`, pick the key with
+  the highest
+  `score(k) = −|p − centre(k)|² / (2σ²) + λ · log P(k | context)`
+  - `σ` ≈ 0.4 × key width (touch noise)
+  - `λ` is the strength setting
+- **Safety rules, so it never feels wrong:**
+  - **Dead-centre rule:** a touch inside the inner 55% of a key always hits that key,
+    whatever the model says.
+  - A key's effective area never shrinks below ~70% of its visual size or grows above
+    ~135%.
+  - Only letter keys take part. Space, backspace, return, modifiers and symbols keep their
+    exact rectangles.
+  - **Turned off automatically** while a modifier is held (shortcuts), in secure/password
+    fields (`AXSecureTextField`), and in apps where the Phase 4 profile says so (Terminal by
+    default).
+- The press highlight and sound go to the **chosen** key, so what you see matches what was
+  typed.
