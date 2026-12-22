@@ -226,3 +226,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   - Step 1 is the cheap baseline: `NSSpellChecker.completions(forPartialWordRange:…)`. It's
     free, local and multilingual.
   - Step 2: word unigram/bigram ranking in `fk-engine` (the same data as Phase 3), plus an
+    **opt-in personal dictionary** learned from accepted suggestions, stored locally, with a
+    "Forget everything" button.
+  - Move to step 2 only if step 1's quality or latency is measurably not good enough.
+- Nothing leaves the Mac. The plan includes no network code for this feature.
+
+---
+
+## Phase 6: Phone/iPad as the keyboard
+
+- **Native iOS/iPadOS companion app** (SwiftUI). Not a web page: keystrokes include
+  passwords, and a plain web page over LAN cannot be encrypted properly without HTTPS
+  certificates.
+- **Pairing:** the Mac shows a QR code with a one-time key. The phone scans it, and both
+  sides set up **TLS with a pre-shared key** (Network.framework `NWProtocolTLS` PSK).
+  Discovery uses Bonjour (`_floatingkb._tcp`).
+- **Protocol:** small messages (`key down/up + keycode + modifiers`, `text`, `cursor drag`).
+  The Mac side reuses `KeyEventSender`.
+- The phone shows the Touch layout plus a **trackpad area**.
+- Mac side: a `RemoteInputServer` listens only while pairing or paired is turned on, and
