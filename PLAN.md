@@ -36,3 +36,22 @@ Fixes, each one checked against the baseline:
    `ThunderBackgroundEffect`, `ThunderGlowEffect`, `ShockwaveLayer`, `LiveFireBackground`,
    `ReactiveNeonBackground`, `ThunderRainBackground` (lines ~2138–2567). Change: pause when the
    panel is hidden or occluded (`NSWindow.occlusionState`), cap at 30 fps, and honour
+   "Reduce Motion" (static background).
+3. **Polling replaced by events**:
+   - Focus poll every 0.4 s (`AccessibilityObserver.swift:125`). Today `AXObserverCreate(0, …)`
+     watches pid 0, which is why the poll exists. Create the observer **for the frontmost
+     app's pid**, and rebuild it on `didActivateApplicationNotification`. Keep a slow 2 s
+     fallback poll for apps with broken AX.
+   - Caps lock poll every 0.5 s (`KeyboardViewModel.swift:187`): replace with a
+     `flagsChanged` global event monitor.
+   - Volume poll every 2 s (`KeyboardView.swift:276`): CoreAudio property listener
+     (`kAudioDevicePropertyVolumeScalar`).
+   - Clipboard poll every 1 s: keep it (macOS has no pasteboard notification), but only
+     compare `changeCount`, and pause while the panel is hidden.
+4. **Sounds loaded three ways** (`KeyEventSender.swift`): 21 files × 5 `NSSound`, plus
+   `SystemSoundID`, plus raw `Data`. Replace with **one** `AVAudioEngine` and a pool of 8
+   `AVAudioPlayerNode`s playing PCM buffers decoded once at launch. Lower latency, roughly
+   a third of the audio memory, and volume per key.
+5. **Broken development path**: `findAudioURL` looks in
+   `/Users/festomanolo/Desktop/projects/...`, but the project now lives on `/Volumes/MacX`.
+   Delete that fallback and keep sounds only in the bundle.
