@@ -169,3 +169,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   joined with `lipo` into a universal static library, built by an Xcode Run Script phase.
   Rust rules: no `unwrap` on input paths, `clippy -D warnings`, unit tests.
 - Why Rust here: this engine is shared with suggestions (Phase 5), swipe typing later, and
+  scanning prediction (Phase 7). It is the one genuinely compute-heavy part.
+- `rust-anything` isn't used: this is new code, not a port, and its new-app mode only covers
+  command-line tools. `rust-best-practices` applies instead.
+
+### 3.3 Settings and debugging
+- Setting: **Key resizing: Off / Light / Normal / Strong** (λ = 0, 0.5, 1, 1.6). Default
+  **Normal on the Touch layout, Off on Desktop**, where people mostly use a mouse.
+- Hidden debug overlay (⌥-click the About pane): draws each key's effective area live, for
+  tuning.
+
+### 3.4 Proving it helps
+- An offline harness (`fk-engine` bench binary) replays held-out English text as simulated
+  taps: key centre plus Gaussian noise at several noise levels. It reports the **error rate
+  with resizing off vs on**.
+- Ship only if errors drop clearly at realistic noise **and** the dead-centre rule means
+  zero errors on precise taps.
+- Later, optional: learn **your personal tap offset** per key (people tap low or to one side),
+  stored locally.
+
