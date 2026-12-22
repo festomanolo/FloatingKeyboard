@@ -243,7 +243,8 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   more exact where supported.
 - **Engine:**
   - Step 1 is the cheap baseline: `NSSpellChecker.completions(forPartialWordRange:…)`. It's
-    free, local and multilingual.
+    free and local. **First check whether macOS ships Kiswahili completions.** If it doesn't,
+    Kiswahili goes straight to step 2, and English can stay on step 1.
   - Step 2: word unigram/bigram ranking in `fk-engine` (the same data as Phase 3), plus an
     **opt-in personal dictionary** learned from accepted suggestions, stored locally, with a
     "Forget everything" button.
