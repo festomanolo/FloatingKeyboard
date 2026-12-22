@@ -256,11 +256,6 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 
 ---
 
-## Phase 6: Phone/iPad as the keyboard
-
-- **Native iOS/iPadOS companion app** (SwiftUI). Not a web page: keystrokes include
-  passwords, and a plain web page over LAN cannot be encrypted properly without HTTPS
-  certificates.
 - **Pairing:** the Mac shows a QR code with a one-time key. The phone scans it, and both
   sides set up **TLS with a pre-shared key** (Network.framework `NWProtocolTLS` PSK).
   Discovery uses Bonjour (`_floatingkb._tcp`).
