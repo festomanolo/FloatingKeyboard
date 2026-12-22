@@ -16,8 +16,10 @@ Phases, in the order I propose to build them:
 | 3 | **Invisible key resizing** | M–L | 0, Rust engine |
 | 4 | Layout per app | M | 2 |
 | 5 | On-device suggestions | M–L | 3 (same engine) |
-| 6 | Phone/iPad as the keyboard | L | 4 |
-| 7 | Accessibility input (dwell, switch scanning) | M–L | 5 |
+| 6 | Accessibility input (dwell, switch scanning) | M–L | 5 |
+
+Languages: **English and Kiswahili**, both from the start (see 3.2).
+Dropped: the phone/iPad companion app (decided 2026-12-22).
 
 ---
 
@@ -154,12 +156,29 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 ### 3.2 Language engine (Rust crate `fk-engine`)
 - Next-character probabilities from a **character 6-gram model** combined with a
   **word-prefix trie**: if the current word is "keyb", `o` is very likely.
-- **Training data:** a bundled word-frequency list (licence to be confirmed, for example a
-  public-domain or CC-BY list), built at **build time** into a compact binary (target
-  < 3 MB). English first; the format allows more languages.
+- **Languages: English and Kiswahili.** One model file per language, built at **build
+  time** into a compact binary (target < 3 MB each). Licences must be confirmed before
+  bundling. Candidates:
+  - English: a public-domain or CC-BY word-frequency list.
+  - Kiswahili: the Leipzig Corpora Collection Swahili corpus (CC BY), or Kiswahili
+    Wikipedia (CC BY-SA, which has attribution and share-alike duties to check).
+- **Mixing both languages:** people often switch between Kiswahili and English mid-sentence.
+  So the engine does **not** use a global language switch. It blends the two models, weighted
+  by which language the last few words look like (scored by each model's likelihood). A
+  manual EN / SW / Auto setting overrides this.
+- **Kiswahili specifics:**
+  - Words are built from prefixes and suffixes (*ni-na-ku-penda*, *wa-li-ki-soma*), so a list
+    of whole words misses many real forms. The **character n-gram** model handles this well:
+    it predicts letter by letter inside prefix chains it has seen.
+  - Letter statistics differ from English (`q` and `x` almost never appear; `c` almost only
+    in `ch`; many words end in vowels). This is why the models must stay separate rather than
+    trained on one mixed list.
+  - Test text: held-out Kiswahili sentences in the Phase 3.4 harness, reported separately
+    from English.
 - **API** (C ABI via `cbindgen`, or UniFFI):
   - `fk_engine_load(path)`
-  - `fk_next_char_probs(context_utf8, out[27])` (a–z plus "other")
+  - `fk_next_char_probs(context_utf8, out[27])` (a–z plus "other"; blended across languages)
+  - `fk_set_language(auto | en | sw)`
   - `fk_reset_context()`
   - Called once per keystroke. Target **< 50 µs**, no allocation in steady state.
 - **Context:** the letters this app typed since the last focus change, click, arrow key or
@@ -169,7 +188,7 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   joined with `lipo` into a universal static library, built by an Xcode Run Script phase.
   Rust rules: no `unwrap` on input paths, `clippy -D warnings`, unit tests.
 - Why Rust here: this engine is shared with suggestions (Phase 5), swipe typing later, and
-  scanning prediction (Phase 7). It is the one genuinely compute-heavy part.
+  scanning prediction (Phase 6). It is the one genuinely compute-heavy part.
 - `rust-anything` isn't used: this is new code, not a port, and its new-app mode only covers
   command-line tools. `rust-best-practices` applies instead.
 
@@ -180,9 +199,9 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   tuning.
 
 ### 3.4 Proving it helps
-- An offline harness (`fk-engine` bench binary) replays held-out English text as simulated
-  taps: key centre plus Gaussian noise at several noise levels. It reports the **error rate
-  with resizing off vs on**.
+- An offline harness (`fk-engine` bench binary) replays held-out text as simulated taps:
+  key centre plus Gaussian noise at several noise levels. It runs **English, Kiswahili and
+  mixed** text separately and reports the **error rate with resizing off vs on** for each.
 - Ship only if errors drop clearly at realistic noise **and** the dead-centre rule means
   zero errors on precise taps.
 - Later, optional: learn **your personal tap offset** per key (people tap low or to one side),
@@ -224,35 +243,20 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   more exact where supported.
 - **Engine:**
   - Step 1 is the cheap baseline: `NSSpellChecker.completions(forPartialWordRange:…)`. It's
-    free, local and multilingual.
+    free and local. **First check whether macOS ships Kiswahili completions.** If it doesn't,
+    Kiswahili goes straight to step 2, and English can stay on step 1.
   - Step 2: word unigram/bigram ranking in `fk-engine` (the same data as Phase 3), plus an
     **opt-in personal dictionary** learned from accepted suggestions, stored locally, with a
     "Forget everything" button.
   - Move to step 2 only if step 1's quality or latency is measurably not good enough.
+- Suggestions follow the same EN / SW / Auto blending as 3.2. Kiswahili candidates
+  complete the whole word (for example *ninaku* → *ninakupenda*, *ninakuja*), drawn from
+  the corpus forms.
 - Nothing leaves the Mac. The plan includes no network code for this feature.
 
 ---
 
-## Phase 6: Phone/iPad as the keyboard
-
-- **Native iOS/iPadOS companion app** (SwiftUI). Not a web page: keystrokes include
-  passwords, and a plain web page over LAN cannot be encrypted properly without HTTPS
-  certificates.
-- **Pairing:** the Mac shows a QR code with a one-time key. The phone scans it, and both
-  sides set up **TLS with a pre-shared key** (Network.framework `NWProtocolTLS` PSK).
-  Discovery uses Bonjour (`_floatingkb._tcp`).
-- **Protocol:** small messages (`key down/up + keycode + modifiers`, `text`, `cursor drag`).
-  The Mac side reuses `KeyEventSender`.
-- The phone shows the Touch layout plus a **trackpad area**.
-- Mac side: a `RemoteInputServer` listens only while pairing or paired is turned on, and
-  shows a menu-bar indicator while a phone is connected.
-- Needs an Apple Developer account and App Store or TestFlight distribution.
-- macOS Universal Control already covers an iPad next to a Mac; the angle here is **phone as
-  keyboard plus trackpad**.
-
----
-
-## Phase 7: Accessibility input
+## Phase 6: Accessibility input
 
 The built-in macOS Accessibility Keyboard already offers dwell and switch control. To be
 worth choosing, this version bets on four things together:
@@ -262,7 +266,8 @@ worth choosing, this version bets on four things together:
    per word, measured with the Phase 3 harness.
 2. **Dwell typing** with a progress ring on the key, adjustable time (300–1500 ms), a
    "rest zone" where the pointer can sit without firing, and repeat-key protection.
-3. Works with **per-app layouts** and the **large Touch layout**.
+3. Works with **per-app layouts**, the **large Touch layout**, and both English and
+   Kiswahili prediction.
 4. **Inputs:** any key, mouse button, or game controller button as the switch
    (GameController framework). Head pointer is left to macOS's built-in Head Pointer.
 
@@ -279,7 +284,7 @@ Keyboard needs for the same sentence.
 - **Licence** of the word-frequency data for `fk-engine` must be confirmed before bundling.
 - **Accessibility text reading** differs a lot by app. Phase 5 needs a per-app test list
   (Notes, Safari, Chrome, Slack, VS Code, Word).
-- **Questions for you:**
-  - English only at first, or which other languages?
-  - Should resizing ever be on for the Desktop layout?
-  - Is an iOS companion app (Phase 6) acceptable, given it needs a developer account?
+- **Kiswahili data quality:** Wikipedia text is more formal than everyday typing. A second
+  source of everyday Kiswahili (news, conversation) would make predictions feel natural.
+- **Open question:** should resizing ever be on for the Desktop layout? (Default for now:
+  off.)
