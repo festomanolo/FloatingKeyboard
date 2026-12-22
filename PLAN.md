@@ -188,7 +188,7 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   joined with `lipo` into a universal static library, built by an Xcode Run Script phase.
   Rust rules: no `unwrap` on input paths, `clippy -D warnings`, unit tests.
 - Why Rust here: this engine is shared with suggestions (Phase 5), swipe typing later, and
-  scanning prediction (Phase 7). It is the one genuinely compute-heavy part.
+  scanning prediction (Phase 6). It is the one genuinely compute-heavy part.
 - `rust-anything` isn't used: this is new code, not a port, and its new-app mode only covers
   command-line tools. `rust-best-practices` applies instead.
 
