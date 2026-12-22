@@ -249,6 +249,9 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
     **opt-in personal dictionary** learned from accepted suggestions, stored locally, with a
     "Forget everything" button.
   - Move to step 2 only if step 1's quality or latency is measurably not good enough.
+- Suggestions follow the same EN / SW / Auto blending as 3.2. Kiswahili candidates
+  complete the whole word (for example *ninaku* → *ninakupenda*, *ninakuja*), drawn from
+  the corpus forms.
 - Nothing leaves the Mac. The plan includes no network code for this feature.
 
 ---
