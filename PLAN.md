@@ -256,11 +256,7 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 
 ---
 
-  keyboard plus trackpad**.
-
----
-
-## Phase 7: Accessibility input
+## Phase 6: Accessibility input
 
 The built-in macOS Accessibility Keyboard already offers dwell and switch control. To be
 worth choosing, this version bets on four things together:
