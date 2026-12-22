@@ -93,3 +93,22 @@ stay still.
   the same tick, and fades out by 0.4 s.
 - The whole effect lasts about 0.35–0.45 s.
 - **Reduce Motion** turns it into a brief glow on the tapped key only.
+- Haptic (`NSHapticFeedbackManager`) stays.
+- Separately, the theme button's full-keyboard shockwave (`ThemeButton`, `triggerShockwave`)
+  uses the same field with a larger radius, so there is one physics code path.
+
+**Done when:** typing fast on Manolo shows only local ripples, nothing wiggles, and the
+Animation Hitches profile shows no dropped frames. Constants go in one struct so the feel
+can be tuned together with you.
+
+---
+
+## Phase 2: Touch layout (large keys)
+
+A fourth layout, **Touch**, next to Desktop, Compact and Numpad (`KeyboardLayout.touch`):
+
+- **Four rows**, about 1.5× today's key height. Letters plus `,` `.` and `?`; no F-row and
+  no number row.
+- **Layer keys**: `&123` (numbers and symbols, two pages), `😊` (the system emoji picker), and
+  `abc` to go back. Shift: tap for one capital, double-tap to lock.
+- **Split mode** (toggle): left and right halves at the screen edges for two thumbs.
