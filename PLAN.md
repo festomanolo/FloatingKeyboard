@@ -74,3 +74,22 @@ numbers sit next to the baseline in `docs/perf-baseline.md`.
 **What replaces it:** a tap sends a wave out from **that key only**. The tapped key presses
 in, the keys right around it rise and settle like a ripple in water, and keys further away
 stay still.
+
+**How it works:**
+- **One driver for the whole keyboard**: a `KeyboardRippleField` object on the view model,
+  ticked by one `CADisplayLink` (macOS 14+ `NSView.displayLink`) that runs **only while a
+  ripple is alive**, then stops.
+- Each tap adds a ripple `{origin, startTime, strength}`. Taps that overlap add together (up
+  to 6 at once, oldest dropped).
+- Each key reads its offset from the field using its **centre in keyboard coordinates**
+  (already tracked as `keyCenterInGlobal`):
+  - distance `d` from the origin, elapsed time `t`, wavefront at `r = c·t`
+  - displacement = `A · e^(−t/τ) · e^(−(d−r)² / 2w²) · sin(k(d−r))`
+  - Starting values: `c` ≈ 600 pt/s, `τ` ≈ 0.18 s, `w` ≈ 0.6 key width, radius limited to
+    about **2 key widths**, so only the ring of neighbours moves.
+  - Output per key: a small **scale** (0.94–1.04) and **vertical lift** (±3 pt), not big
+    sideways jumps. The tapped key gets a spring press (`response 0.22, damping 0.55`).
+- The ring overlay (`ShockwaveLayer`) is shrunk to one soft ring of the same radius, drawn in
+  the same tick, and fades out by 0.4 s.
+- The whole effect lasts about 0.35–0.45 s.
+- **Reduce Motion** turns it into a brief glow on the tapped key only.
