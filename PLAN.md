@@ -55,3 +55,22 @@ Fixes, each one checked against the baseline:
 5. **Broken development path**: `findAudioURL` looks in
    `/Users/festomanolo/Desktop/projects/...`, but the project now lives on `/Volumes/MacX`.
    Delete that fallback and keep sounds only in the bundle.
+6. **`UserDefaults` read on every keystroke** (`sendKey`, `playClickSound`): read the settings
+   once into the view model.
+7. Remove `print` calls from the hot paths (the event tap and the AX callback).
+
+**Done when:** idle CPU with the keyboard visible on the Glass theme is about 0%, and the
+numbers sit next to the baseline in `docs/perf-baseline.md`.
+
+---
+
+## Phase 1: Manolo theme, local wave on tap
+
+**What goes:**
+- `applyBoundEffect()`: every key jumps to a random offset on every tap (the wiggle).
+- The `ShockwaveTriggered` notification broadcast to all keys on every tap.
+- The per-key timers in `startWarpAnimation`.
+
+**What replaces it:** a tap sends a wave out from **that key only**. The tapped key presses
+in, the keys right around it rise and settle like a ripple in water, and keys further away
+stay still.
