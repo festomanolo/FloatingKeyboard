@@ -150,3 +150,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
     default).
 - The press highlight and sound go to the **chosen** key, so what you see matches what was
   typed.
+
+### 3.2 Language engine (Rust crate `fk-engine`)
+- Next-character probabilities from a **character 6-gram model** combined with a
+  **word-prefix trie**: if the current word is "keyb", `o` is very likely.
+- **Training data:** a bundled word-frequency list (licence to be confirmed, for example a
+  public-domain or CC-BY list), built at **build time** into a compact binary (target
+  < 3 MB). English first; the format allows more languages.
+- **API** (C ABI via `cbindgen`, or UniFFI):
+  - `fk_engine_load(path)`
+  - `fk_next_char_probs(context_utf8, out[27])` (a–z plus "other")
+  - `fk_reset_context()`
+  - Called once per keystroke. Target **< 50 µs**, no allocation in steady state.
+- **Context:** the letters this app typed since the last focus change, click, arrow key or
+  return. Phase 5 can add the text before the cursor read through Accessibility.
+- **Privacy:** context lives in memory only; nothing is written to disk or sent anywhere.
+- **Build:** `cargo build --release` for `aarch64-apple-darwin` and `x86_64-apple-darwin`,
+  joined with `lipo` into a universal static library, built by an Xcode Run Script phase.
+  Rust rules: no `unwrap` on input paths, `clippy -D warnings`, unit tests.
+- Why Rust here: this engine is shared with suggestions (Phase 5), swipe typing later, and
