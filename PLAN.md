@@ -266,7 +266,8 @@ worth choosing, this version bets on four things together:
    per word, measured with the Phase 3 harness.
 2. **Dwell typing** with a progress ring on the key, adjustable time (300–1500 ms), a
    "rest zone" where the pointer can sit without firing, and repeat-key protection.
-3. Works with **per-app layouts** and the **large Touch layout**.
+3. Works with **per-app layouts**, the **large Touch layout**, and both English and
+   Kiswahili prediction.
 4. **Inputs:** any key, mouse button, or game controller button as the switch
    (GameController framework). Head pointer is left to macOS's built-in Head Pointer.
 
