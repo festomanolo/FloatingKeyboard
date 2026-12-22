@@ -245,3 +245,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   The Mac side reuses `KeyEventSender`.
 - The phone shows the Touch layout plus a **trackpad area**.
 - Mac side: a `RemoteInputServer` listens only while pairing or paired is turned on, and
+  shows a menu-bar indicator while a phone is connected.
+- Needs an Apple Developer account and App Store or TestFlight distribution.
+- macOS Universal Control already covers an iPad next to a Mac; the angle here is **phone as
+  keyboard plus trackpad**.
+
+---
+
+## Phase 7: Accessibility input
+
+The built-in macOS Accessibility Keyboard already offers dwell and switch control. To be
+worth choosing, this version bets on four things together:
+
+1. **Prediction-first scanning:** the switch-scanning order starts with the suggestion strip
+   and the likeliest next letters (from `fk-engine`), not row by row. Fewer switch presses
+   per word, measured with the Phase 3 harness.
+2. **Dwell typing** with a progress ring on the key, adjustable time (300–1500 ms), a
+   "rest zone" where the pointer can sit without firing, and repeat-key protection.
+3. Works with **per-app layouts** and the **large Touch layout**.
+4. **Inputs:** any key, mouse button, or game controller button as the switch
