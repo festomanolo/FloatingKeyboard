@@ -284,7 +284,7 @@ Keyboard needs for the same sentence.
 - **Licence** of the word-frequency data for `fk-engine` must be confirmed before bundling.
 - **Accessibility text reading** differs a lot by app. Phase 5 needs a per-app test list
   (Notes, Safari, Chrome, Slack, VS Code, Word).
-- **Questions for you:**
-  - English only at first, or which other languages?
-  - Should resizing ever be on for the Desktop layout?
-  - Is an iOS companion app (Phase 6) acceptable, given it needs a developer account?
+- **Kiswahili data quality:** Wikipedia text is more formal than everyday typing. A second
+  source of everyday Kiswahili (news, conversation) would make predictions feel natural.
+- **Open question:** should resizing ever be on for the Desktop layout? (Default for now:
+  off.)
