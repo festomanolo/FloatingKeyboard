@@ -112,3 +112,22 @@ A fourth layout, **Touch**, next to Desktop, Compact and Numpad (`KeyboardLayout
 - **Layer keys**: `&123` (numbers and symbols, two pages), `😊` (the system emoji picker), and
   `abc` to go back. Shift: tap for one capital, double-tap to lock.
 - **Split mode** (toggle): left and right halves at the screen edges for two thumbs.
+- **Key preview bubble** above the finger on press. **Long-press** opens the accented letters
+  (reuses `alternateCharacters`).
+- **Drag along the space bar** moves the cursor (sends ←/→ for each ~12 pt of movement). Drag
+  on backspace deletes by word.
+- With tablet mode on, it docks **full width at the bottom** of the screen.
+- The key tables are data (`KeySpec` rows), like today's layouts.
+
+This phase also moves **hit-testing out of each SwiftUI `Button`** into one hit-test layer
+over the key grid (finger point → key). Phase 3 needs that.
+
+---
+
+## Phase 3: Invisible key resizing
+
+**Idea:** keys look exactly the same, but the **touch area** of the letters most likely to
+come next grows a little, and unlikely ones shrink a little. A tap that lands between `e` and
+`r` after "th" goes to `e`.
+
+### 3.1 Hit-testing (Swift)
