@@ -264,3 +264,22 @@ worth choosing, this version bets on four things together:
    "rest zone" where the pointer can sit without firing, and repeat-key protection.
 3. Works with **per-app layouts** and the **large Touch layout**.
 4. **Inputs:** any key, mouse button, or game controller button as the switch
+   (GameController framework). Head pointer is left to macOS's built-in Head Pointer.
+
+**Done when:** typing a test sentence needs fewer switch presses than the Accessibility
+Keyboard needs for the same sentence.
+
+---
+
+## Risks and open questions
+
+- **Moving hit-testing out of SwiftUI Buttons** (Phase 2) is the riskiest change. Context
+  menu, long-press and popover behaviour must be rebuilt on the new layer. Each one is
+  checked by hand on touchscreen and mouse.
+- **Licence** of the word-frequency data for `fk-engine` must be confirmed before bundling.
+- **Accessibility text reading** differs a lot by app. Phase 5 needs a per-app test list
+  (Notes, Safari, Chrome, Slack, VS Code, Word).
+- **Questions for you:**
+  - English only at first, or which other languages?
+  - Should resizing ever be on for the Desktop layout?
+  - Is an iOS companion app (Phase 6) acceptable, given it needs a developer account?
