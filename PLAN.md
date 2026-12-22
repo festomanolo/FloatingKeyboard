@@ -162,7 +162,12 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   - English: a public-domain or CC-BY word-frequency list.
   - Kiswahili: the Leipzig Corpora Collection Swahili corpus (CC BY), or Kiswahili
     Wikipedia (CC BY-SA, which has attribution and share-alike duties to check).
-  public-domain or CC-BY list), built at **build time** into a compact binary (target
+- **Mixing both languages:** people often switch between Kiswahili and English mid-sentence.
+  So the engine does **not** use a global language switch. It blends the two models, weighted
+  by which language the last few words look like (scored by each model's likelihood). A
+  manual EN / SW / Auto setting overrides this.
+- **Kiswahili specifics:**
+  - Words are built from prefixes and suffixes (*ni-na-ku-penda*, *wa-li-ki-soma*), so a list
   < 3 MB). English first; the format allows more languages.
 - **API** (C ABI via `cbindgen`, or UniFFI):
   - `fk_engine_load(path)`
