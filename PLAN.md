@@ -199,9 +199,9 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
   tuning.
 
 ### 3.4 Proving it helps
-- An offline harness (`fk-engine` bench binary) replays held-out English text as simulated
-  taps: key centre plus Gaussian noise at several noise levels. It reports the **error rate
-  with resizing off vs on**.
+- An offline harness (`fk-engine` bench binary) replays held-out text as simulated taps:
+  key centre plus Gaussian noise at several noise levels. It runs **English, Kiswahili and
+  mixed** text separately and reports the **error rate with resizing off vs on** for each.
 - Ship only if errors drop clearly at realistic noise **and** the dead-centre rule means
   zero errors on precise taps.
 - Later, optional: learn **your personal tap offset** per key (people tap low or to one side),
