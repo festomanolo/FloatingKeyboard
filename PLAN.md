@@ -188,3 +188,22 @@ come next grows a little, and unlikely ones shrink a little. A tap that lands be
 - Later, optional: learn **your personal tap offset** per key (people tap low or to one side),
   stored locally.
 
+---
+
+## Phase 4: Layout per app
+
+- Watch `NSWorkspace.didActivateApplicationNotification` (already observed in
+  `AccessibilityObserver`).
+- **Profiles** in `~/Library/Application Support/FloatingKeyboard/profiles.json`: bundle ID →
+  `{baseLayout, extraRow, keyResizing, autoShow}`.
+- **Extra row** above the keyboard, built in for:
+  - **Terminals** (Terminal, iTerm2, Ghostty, Warp): `Esc` `Tab` `Ctrl` (sticky) `↑` `↓` `←`
+    `→` `|` `~` `/` `-`
+  - **Code editors** (Xcode, VS Code, Cursor, Zed): `{ } [ ] ( ) < > ; : " = + _`
+  - **Figma**: tool shortcuts (V Move, F Frame, R Rectangle, T Text, P Pen), `⌘D` duplicate,
+    `⌘G` group, `⇧A` auto layout
+- Switching animates the row in and out (≤ 150 ms). A **pin** button keeps the current layout
+  regardless of app.
+- Settings: an editor to add an app, pick keys for the row, and reorder by drag.
+- Replaces the current "excluded apps" list (an excluded app becomes a profile with
+  `autoShow: false`), with a one-time migration.
