@@ -231,22 +231,22 @@ struct KeyboardContainerView: View {
                         )
                 )
         } else if viewModel.theme == .thunder {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(
                     LinearGradient(colors: [Color(red: 0.05, green: 0.05, blue: 0.15), Color(red: 0.1, green: 0.1, blue: 0.25)], startPoint: .top, endPoint: .bottom)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                         .stroke(
                             LinearGradient(colors: [.blue.opacity(0.3), .purple.opacity(0.3), .blue.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 1
                         )
                 )
         } else {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(.ultraThinMaterial)
             // Subtle gradient shimmer on the border
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .strokeBorder(
                     LinearGradient(
                         colors: [.white.opacity(0.30), .white.opacity(0.07)],
