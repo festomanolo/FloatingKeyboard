@@ -1,14 +1,8 @@
 // KeyboardView.swift
 // FloatingKeyboard — macOS 15+ · Swift 6
 //
-// All SwiftUI views in one file:
-//   KeyboardContainerView  – frosted-glass shell + top toolbar
-//   FullKeyboardView       – complete QWERTY/ANSI layout (5 rows)
-//   NumpadView             – compact numeric keypad
-//   KeyRowView             – proportional-width key row (via GeometryReader)
-//   KeyButtonView          – individual key with press feedback
-//   GlassKeyButtonStyle    – custom ButtonStyle for the glass key look
-//   KeySpec                – value type describing one key
+// The glass shell, toolbar, side panels and theme effects.
+// Keys live elsewhere: KeyLayouts (data), KeyGrid (geometry), KeySurface (drawing + input).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import SwiftUI
@@ -16,172 +10,6 @@ import AppKit
 import Combine
 import Observation
 import UniformTypeIdentifiers
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – KeySpec (data model for one key)
-// ═══════════════════════════════════════════════════════════════════════════
-
-struct KeySpec: Identifiable {
-    enum Action {
-        case character(CGKeyCode)   // normal printable key (respects shift)
-        case fixed(CGKeyCode)       // fixed key: backspace, return, tab, esc …
-        case shift                  // toggles shift modifier
-        case capsLock               // toggles caps lock
-        case modifier(ModifierKey, CGKeyCode) // modifier key with its ModifierKey enum!
-        case emojiPicker            // opens system emoji picker
-        case displayRotation        // toggles display 180° rotation
-    }
-
-    let id        = UUID()
-    let primary   : String          // label when un-shifted
-    let secondary : String          // label when shifted (or Caps Lock on)
-    let sfSymbol  : String?         // SF Symbols name to show instead of text
-    let flex      : CGFloat         // relative key width (1.0 = one standard key)
-    let action    : Action
-
-    // ── Convenience: normal character key ───────────────────────────────────
-    init(_ primary: String, _ secondary: String, keyCode: CGKeyCode, flex: CGFloat = 1) {
-        self.primary  = primary
-        self.secondary = secondary
-        self.sfSymbol = nil
-        self.flex     = flex
-        self.action   = .character(keyCode)
-    }
-
-    // ── Convenience: special/fixed key ──────────────────────────────────────
-    init(label: String, symbol: String? = nil, flex: CGFloat, action: Action) {
-        self.primary   = label
-        self.secondary = label
-        self.sfSymbol  = symbol
-        self.flex      = flex
-        self.action    = action
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – QWERTY Key-layout tables
-// ═══════════════════════════════════════════════════════════════════════════
-// macOS virtual key codes (Carbon/HID, same since Mac OS X 10.0):
-//   https://developer.apple.com/documentation/carbon/1klkb13_virtualkeys
-
-private let kRowF: [KeySpec] = [
-    .init(label: "F1",  flex: 1, action: .fixed(122)), .init(label: "F2",  flex: 1, action: .fixed(120)),
-    .init(label: "F3",  flex: 1, action: .fixed(99)),  .init(label: "F4",  flex: 1, action: .fixed(118)),
-    .init(label: "F5",  flex: 1, action: .fixed(96)),  .init(label: "F6",  flex: 1, action: .fixed(97)),
-    .init(label: "F7",  flex: 1, action: .fixed(98)),  .init(label: "F8",  flex: 1, action: .fixed(100)),
-    .init(label: "F9",  flex: 1, action: .fixed(101)), .init(label: "F10", flex: 1, action: .fixed(109)),
-    .init(label: "F11", flex: 1, action: .fixed(103)), .init(label: "F12", flex: 1, action: .fixed(111))
-]
-
-private let kRow1: [KeySpec] = [
-    .init("`", "~",  keyCode: 50),  .init("1", "!",  keyCode: 18),
-    .init("2", "@",  keyCode: 19),  .init("3", "#",  keyCode: 20),
-    .init("4", "$",  keyCode: 21),  .init("5", "%",  keyCode: 23),
-    .init("6", "^",  keyCode: 22),  .init("7", "&",  keyCode: 26),
-    .init("8", "*",  keyCode: 28),  .init("9", "(",  keyCode: 25),
-    .init("0", ")",  keyCode: 29),  .init("-", "_",  keyCode: 27),
-    .init("=", "+",  keyCode: 24),
-    .init(label: "", symbol: "delete.backward.fill", flex: 1.7,
-          action: .fixed(51)),
-]
-
-private let kRow2: [KeySpec] = [
-    .init(label: "tab", symbol: "arrow.right.to.line", flex: 1.5, action: .fixed(48)),
-    .init("q","Q", keyCode: 12), .init("w","W", keyCode: 13),
-    .init("e","E", keyCode: 14), .init("r","R", keyCode: 15),
-    .init("t","T", keyCode: 17), .init("y","Y", keyCode: 16),
-    .init("u","U", keyCode: 32), .init("i","I", keyCode: 34),
-    .init("o","O", keyCode: 31), .init("p","P", keyCode: 35),
-    .init("[", "{", keyCode: 33), .init("]", "}", keyCode: 30),
-    .init("\\","|", keyCode: 42),
-]
-
-private let kRow3: [KeySpec] = [
-    .init(label: "caps", symbol: nil, flex: 1.8, action: .capsLock),
-    .init("a","A", keyCode:  0), .init("s","S", keyCode:  1),
-    .init("d","D", keyCode:  2), .init("f","F", keyCode:  3),
-    .init("g","G", keyCode:  5), .init("h","H", keyCode:  4),
-    .init("j","J", keyCode: 38), .init("k","K", keyCode: 40),
-    .init("l","L", keyCode: 37), .init(";",":", keyCode: 41),
-    .init("'","\"",keyCode: 39),
-    .init(label: "", symbol: "return.left", flex: 2.1, action: .fixed(36)),
-]
-
-private let kRow4: [KeySpec] = [
-    .init(label: "", symbol: "shift.fill", flex: 2.3, action: .shift),
-    .init("z","Z", keyCode:  6), .init("x","X", keyCode:  7),
-    .init("c","C", keyCode:  8), .init("v","V", keyCode:  9),
-    .init("b","B", keyCode: 11), .init("n","N", keyCode: 45),
-    .init("m","M", keyCode: 46), .init(",","<", keyCode: 43),
-    .init(".",">" ,keyCode: 47), .init("/","?", keyCode: 44),
-    .init(label: "", symbol: "shift.fill", flex: 2.3, action: .shift),
-]
-
-private let kRow5: [KeySpec] = [
-    .init(label: "esc",   symbol: nil, flex: 1.2, action: .fixed(53)),
-    .init(label: "ctrl",  symbol: nil, flex: 1.2, action: .modifier(.control, 59)),
-    .init(label: "opt",   symbol: nil, flex: 1.2, action: .modifier(.option, 58)),
-    .init(label: "⌘",     symbol: nil, flex: 1.3, action: .modifier(.command, 55)),
-    .init(label: "space", symbol: nil, flex: 5.0, action: .fixed(49)),
-    .init(label: "⌘",     symbol: nil, flex: 1.3, action: .modifier(.command, 55)),
-    .init(label: "", symbol: "rotate.right", flex: 1.2, action: .displayRotation),
-    .init(label: "", symbol: "face.smiling", flex: 1.2, action: .emojiPicker),
-    .init(label: "", symbol: "arrow.left",  flex: 1.0, action: .fixed(123)),
-    .init(label: "", symbol: "arrow.down",  flex: 1.0, action: .fixed(125)),
-    .init(label: "", symbol: "arrow.up",    flex: 1.0, action: .fixed(126)),
-    .init(label: "", symbol: "arrow.right", flex: 1.0, action: .fixed(124)),
-]
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – Standard Desktop Numpad Rows (on the right of normal keys)
-// ═══════════════════════════════════════════════════════════════════════════
-// Key codes:
-//   clear=71  equal=81  divide=75  multiply=67
-//   7=89  8=91  9=92  minus=78
-//   4=86  5=87  6=88  plus=69
-//   1=83  2=84  3=85  enter=76
-//   0=82  decimal=65
-
-private let kNumpadRowF: [KeySpec] = [
-    .init(label: "clear", flex: 1.0, action: .fixed(71)),
-    .init(label: "=",     flex: 1.0, action: .character(81)),
-    .init(label: "/",     flex: 1.0, action: .character(75)),
-    .init(label: "*",     flex: 1.0, action: .character(67))
-]
-
-private let kNumpadRow1: [KeySpec] = [
-    .init("7", "7", keyCode: 89, flex: 1.0),
-    .init("8", "8", keyCode: 91, flex: 1.0),
-    .init("9", "9", keyCode: 92, flex: 1.0),
-    .init("-", "-", keyCode: 78, flex: 1.0)
-]
-
-private let kNumpadRow2: [KeySpec] = [
-    .init("4", "4", keyCode: 86, flex: 1.0),
-    .init("5", "5", keyCode: 87, flex: 1.0),
-    .init("6", "6", keyCode: 88, flex: 1.0),
-    .init("+", "+", keyCode: 69, flex: 1.0)
-]
-
-private let kNumpadRow3: [KeySpec] = [
-    .init("1", "1", keyCode: 83, flex: 1.0),
-    .init("2", "2", keyCode: 84, flex: 1.0),
-    .init("3", "3", keyCode: 85, flex: 1.0),
-    .init(label: "", symbol: "return.left", flex: 1.0, action: .fixed(76))
-]
-
-private let kNumpadRow4: [KeySpec] = [
-    .init("0", "0", keyCode: 82, flex: 2.05),
-    .init(".", ".", keyCode: 65, flex: 1.0),
-    .init(label: "", symbol: "return.left", flex: 1.0, action: .fixed(76))
-]
-
-private let kNumpadRow5: [KeySpec] = [
-    .init("00", "00", keyCode: 82, flex: 1.0),
-    .init(",", ",", keyCode: 43, flex: 1.0),
-    .init(label: "", symbol: "delete.backward.fill", flex: 1.0, action: .fixed(51)),
-    .init(label: "=", flex: 1.0, action: .character(81))
-]
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MARK: – SafariTabPill (Safari-style Layout Picker)
@@ -200,6 +28,7 @@ struct SafariTabPill: View {
         case .full:    return "macwindow"
         case .compact: return "rectangle.compress.vertical"
         case .numpad:  return "square.grid.3x3.fill"
+        case .touch:   return "hand.tap.fill"
         }
     }
 
@@ -272,9 +101,8 @@ struct KeyboardContainerView: View {
     let viewModel: KeyboardViewModel
     @State private var isAXTrusted = AXIsProcessTrusted()
     @State private var isDockButtonPressed = false
+    @Environment(\.colorScheme) private var systemColorScheme
     
-    let timer = Timer.publish(every: 2.0, on: .main, in: .common).autoconnect()
-
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             glassBackground
@@ -314,15 +142,11 @@ struct KeyboardContainerView: View {
                         ThunderRainBackground(viewModel: viewModel)
                     }
                     
-                    // MARK: - Shockwave Animation Layer
-                    ShockwaveLayer(viewModel: viewModel)
-                    
                     HStack(spacing: 0) {
                         layoutContent
                             .padding(.horizontal, 8)
                             .padding(.bottom, 4)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .scaleEffect(x: (viewModel.isSettingsVisible || viewModel.isClipboardVisible || viewModel.isAboutVisible) ? 0.95 : 1.0, anchor: .leading)
                             .offset(x: viewModel.isLightningActive ? CGFloat.random(in: -4...4) : 0,
                                    y: viewModel.isLightningActive ? CGFloat.random(in: -4...4) : 0)
                             .animation(.interactiveSpring(response: 0.1, dampingFraction: 0.2), value: viewModel.isLightningActive)
@@ -351,8 +175,7 @@ struct KeyboardContainerView: View {
             }
             
             // Dedicated touch-friendly resize grip in bottom-right corner
-            TouchResizeHandle()
-                .padding(4)
+            if !viewModel.isTabletModeEnabled { TouchResizeHandle().padding(4) }
         }
         // Apply the opacity the user set with the slider.
         .opacity(viewModel.opacity)
@@ -364,8 +187,17 @@ struct KeyboardContainerView: View {
                     AppDelegate.shared?.keyboardPanel?.hide()
                 }
         )
-        .onReceive(timer) { _ in
-            isAXTrusted = AXIsProcessTrusted()
+        .environment(\.effectsEnabled, viewModel.effectsEnabled)
+        // White labels need a dark panel, whatever the system appearance is.
+        .environment(\.colorScheme, [.dark, .neon, .fire, .thunder].contains(viewModel.theme) ? .dark : systemColorScheme)
+        .task {
+            // Only runs until the permission is granted.
+            while !isAXTrusted {
+                try? await Task.sleep(for: .seconds(2))
+                if Task.isCancelled { return }
+                isAXTrusted = AXIsProcessTrusted()
+            }
+            viewModel.startCapsLockMonitor()
         }
     }
 
@@ -434,12 +266,12 @@ struct KeyboardContainerView: View {
                 ForEach(KeyboardLayout.allCases) { l in
                     SafariTabPill(
                         layout: l,
-                        isSelected: viewModel.layout == l,
+                        isSelected: viewModel.activeLayout == l,
                         foreground: topBarForeground
                     ) {
                         viewModel.playButtonSound()
                         withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
-                            viewModel.layout = l
+                            viewModel.selectLayout(l)
                         }
                     }
                 }
@@ -509,9 +341,10 @@ struct KeyboardContainerView: View {
             // ── System Controls Group ──────────────────────────────────────
             HStack(spacing: 4) {
                 // Volume Control
-                PillSlider(icon: volumeIcon, value: $volume, color: .blue, width: 80) {
-                    setSystemVolume(volume)
-                }
+                PillSlider(icon: volumeIcon, value: Binding(
+                    get: { viewModel.systemVolume.level },
+                    set: { viewModel.systemVolume.set($0) }
+                ), color: .blue, width: 80) { }
                 
                 // Brightness Control
                 PillSlider(icon: "sun.max.fill", value: $brightness, color: .orange, width: 80) {
@@ -551,6 +384,32 @@ struct KeyboardContainerView: View {
                 .buttonStyle(.plain)
                 .help("Toggle Dock Visibility")
 
+                if viewModel.activeLayout == .touch {
+                    Button {
+                        viewModel.playButtonSound()
+                        withAnimation(.easeOut(duration: 0.15)) { viewModel.isSplitEnabled.toggle() }
+                    } label: {
+                        Image(systemName: "rectangle.split.2x1.fill")
+                            .font(.title3)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(viewModel.isSplitEnabled ? Color.accentColor : topBarForeground)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Split keyboard for two thumbs")
+                }
+
+                // Pin the current layout, whatever app is in front
+                Button {
+                    viewModel.playButtonSound()
+                    viewModel.isLayoutPinned.toggle()
+                } label: {
+                    Image(systemName: viewModel.isLayoutPinned ? "pin.fill" : "pin")
+                        .font(.title3)
+                        .foregroundStyle(viewModel.isLayoutPinned ? Color.orange : topBarForeground)
+                }
+                .buttonStyle(.plain)
+                .help(viewModel.isLayoutPinned ? "Layout pinned (tap to follow the current app)" : "Keep this layout in every app")
+
                 // Position Lock Toggle
                 Button {
                     viewModel.playButtonSound()
@@ -569,6 +428,10 @@ struct KeyboardContainerView: View {
                 // About button
                 Button {
                     viewModel.playButtonSound()
+                    if NSEvent.modifierFlags.contains(.option) {
+                        viewModel.showsTouchAreas.toggle()   // tuning aid for key resizing
+                        return
+                    }
                     withAnimation {
                         viewModel.isAboutVisible.toggle()
                     }
@@ -631,7 +494,6 @@ struct KeyboardContainerView: View {
             .background(Capsule().fill(Color.primary.opacity(0.06)))
         }
         .onAppear {
-            volume = getSystemVolume()
             brightness = getSystemBrightness()
         }
     }
@@ -640,10 +502,10 @@ struct KeyboardContainerView: View {
         viewModel.theme.adaptiveForeground.opacity(0.7)
     }
     
-    @State private var volume: Double = 0.5
     @State private var brightness: Double = 0.7
     
     private var volumeIcon: String {
+        let volume = viewModel.systemVolume.level
         if volume == 0 {
             return "speaker.slash.fill"
         } else if volume < 0.33 {
@@ -653,20 +515,6 @@ struct KeyboardContainerView: View {
         } else {
             return "speaker.wave.3.fill"
         }
-    }
-    
-    private func getSystemVolume() -> Double {
-        let script = "output volume of (get volume settings)"
-        if let result = viewModel.runAppleScript(script), let vol = Double(result) {
-            return vol / 100.0
-        }
-        return 0.5
-    }
-    
-    private func setSystemVolume(_ value: Double) {
-        let volume = Int(value * 100)
-        let script = "set volume output volume \(volume)"
-        _ = viewModel.runAppleScript(script)
     }
     
     private func getSystemBrightness() -> Double {
@@ -682,12 +530,10 @@ struct KeyboardContainerView: View {
 
     // MARK: Layout content
 
-    @ViewBuilder
     private var layoutContent: some View {
-        switch viewModel.layout {
-        case .full:    FullKeyboardView(viewModel: viewModel)
-        case .compact: CompactKeyboardView(viewModel: viewModel)
-        case .numpad:  NumpadView(viewModel: viewModel)
+        VStack(spacing: 4) {
+            if viewModel.showsSuggestionStrip { SuggestionStrip(viewModel: viewModel) }
+            KeySurface(viewModel: viewModel)
         }
     }
 }
@@ -818,466 +664,6 @@ struct TouchResizeHandle: View {
                 }
         )
         .help("Drag to resize keyboard")
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – FullKeyboardView
-// ═══════════════════════════════════════════════════════════════════════════
-
-struct FullKeyboardView: View {
-    let viewModel: KeyboardViewModel
-
-    var body: some View {
-        GeometryReader { outerGeo in
-            let rowSpacing: CGFloat = 5
-            let totalSpacing = rowSpacing * 5
-            let calculatedRowHeight = max(24, (outerGeo.size.height - totalSpacing) / 6)
-            let numpadWidth = min(220, max(170, outerGeo.size.width * 0.20))
-            
-            HStack(spacing: 8) {
-                // Main QWERTY typing area
-                VStack(spacing: rowSpacing) {
-                    KeyRowView(keys: kRowF, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kRow1, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kRow2, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kRow3, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kRow4, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kRow5, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                }
-                .frame(maxWidth: .infinity)
-                
-                // Sleek vertical ergonomic divider channel
-                Rectangle()
-                    .fill(Color.primary.opacity(0.12))
-                    .frame(width: 1)
-                    .padding(.vertical, 2)
-
-                // Desktop Standard Numpad directly on the right of normal keys
-                VStack(spacing: rowSpacing) {
-                    KeyRowView(keys: kNumpadRowF, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kNumpadRow1, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kNumpadRow2, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kNumpadRow3, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kNumpadRow4, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                    KeyRowView(keys: kNumpadRow5, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                }
-                .frame(width: numpadWidth)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-struct CompactKeyboardView: View {
-    let viewModel: KeyboardViewModel
-
-    var body: some View {
-        GeometryReader { outerGeo in
-            let rowSpacing: CGFloat = 5
-            let totalSpacing = rowSpacing * 5
-            let calculatedRowHeight = max(24, (outerGeo.size.height - totalSpacing) / 6)
-            
-            VStack(spacing: rowSpacing) {
-                KeyRowView(keys: kRowF, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kRow1, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kRow2, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kRow3, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kRow4, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kRow5, viewModel: viewModel, rowHeight: calculatedRowHeight)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-struct NumpadView: View {
-    let viewModel: KeyboardViewModel
-
-    var body: some View {
-        GeometryReader { outerGeo in
-            let rowSpacing: CGFloat = 5
-            let totalSpacing = rowSpacing * 5
-            let calculatedRowHeight = max(24, (outerGeo.size.height - totalSpacing) / 6)
-            
-            VStack(spacing: rowSpacing) {
-                KeyRowView(keys: kNumpadRowF, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kNumpadRow1, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kNumpadRow2, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kNumpadRow3, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kNumpadRow4, viewModel: viewModel, rowHeight: calculatedRowHeight)
-                KeyRowView(keys: kNumpadRow5, viewModel: viewModel, rowHeight: calculatedRowHeight)
-            }
-            .frame(maxWidth: 340)
-            .frame(maxWidth: .infinity)
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – KeyRowView  (proportional-width row)
-// ═══════════════════════════════════════════════════════════════════════════
-// Uses GeometryReader to distribute the available width among keys according
-// to each key's `flex` value, exactly like CSS flex-grow.
-
-struct KeyRowView: View {
-    let keys     : [KeySpec]
-    let viewModel: KeyboardViewModel
-    var rowHeight: CGFloat? = nil
-    private let spacing: CGFloat = 5
-
-    var body: some View {
-        GeometryReader { geo in
-            let totalFlex  = keys.map(\.flex).reduce(0, +)
-            let totalGaps  = spacing * CGFloat(max(keys.count - 1, 0))
-            let available  = geo.size.width - totalGaps
-            let unitWidth  = available / totalFlex
-
-            HStack(spacing: spacing) {
-                ForEach(keys) { key in
-                    KeyButtonView(
-                        key: key,
-                        viewModel: viewModel,
-                        width: unitWidth * key.flex,
-                        height: geo.size.height
-                    )
-                }
-            }
-        }
-        .frame(height: rowHeight)
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – KeyButtonView
-// ═══════════════════════════════════════════════════════════════════════════
-
-struct KeyButtonView: View {
-    let key      : KeySpec
-    let viewModel: KeyboardViewModel
-    let width    : CGFloat
-    let height   : CGFloat
-
-    @State private var isPressingDown = false
-    @State private var isShowingAlternates = false
-    @State private var isDisabled = false
-    @State private var shakeOffset: CGSize = .zero
-    @State private var warpOffset: CGSize = .zero
-    @State private var warpScale: CGFloat = 1.0
-    @State private var keyCenterInGlobal: CGPoint = .zero
-
-    private var fontSize: CGFloat {
-        let calculated = height * 0.38  // Increased from 0.36 to 0.38 for better readability
-        return min(max(calculated, 11), 24)  // Increased min from 9 to 11, max from 22 to 24
-    }
-
-    var body: some View {
-        Button(action: {
-            if !isShowingAlternates && !isDisabled {
-                if viewModel.theme == .manolo {
-                    triggerManoloEffect()
-                }
-                triggerKey()
-            }
-        }) {
-            keyLabel
-                .frame(width: width, height: height)
-                .contentShape(Rectangle())
-                .offset(shakeOffset)
-        }
-        .opacity(isDisabled ? 0.3 : 1.0)
-        .buttonStyle(
-            GlassKeyButtonStyle(isActive: isActive, isLocked: isLocked, theme: viewModel.theme)
-        )
-        .offset(warpOffset)
-        .scaleEffect(warpScale)
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { keyCenterInGlobal = CGPoint(x: geo.frame(in: .global).midX, y: geo.frame(in: .global).midY) }
-                    .onChange(of: geo.frame(in: .global)) { _, newFrame in
-                        keyCenterInGlobal = CGPoint(x: newFrame.midX, y: newFrame.midY)
-                    }
-            }
-        )
-        .onChange(of: viewModel.shockwaveActive) { _, active in
-            if active { startWarpAnimation() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ShockwaveTriggered"))) { notification in
-            if viewModel.theme == .manolo {
-                applyBoundEffect()
-            }
-        }
-        .contextMenu {
-            if case .character(_) = key.action {
-                Button("Copy Character") {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    pasteboard.setString(displayText, forType: .string)
-                }
-            }
-            Button("Show Key Code") {
-                let alert = NSAlert()
-                alert.messageText = "Key Code Information"
-                if case .character(let kc) = key.action {
-                    alert.informativeText = "Key code for \(displayText) is \(kc)"
-                } else if case .fixed(let kc) = key.action {
-                    alert.informativeText = "Key code is \(kc)"
-                } else if case .modifier(_, let kc) = key.action {
-                    alert.informativeText = "Key code is \(kc)"
-                } else {
-                    alert.informativeText = "No direct integer keycode."
-                }
-                alert.runModal()
-            }
-            Button(isDisabled ? "Enable Key" : "Disable Key") {
-                isDisabled.toggle()
-            }
-        }
-        .popover(isPresented: $isShowingAlternates) {
-            if let alts = alternateCharacters[key.primary.lowercased()] {
-                AlternateCharacterPicker(characters: alts) { selectedChar in
-                    isShowingAlternates = false
-                    sendUnicodeCharacter(selectedChar)
-                }
-            }
-        }
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.5)
-                .onEnded { _ in
-                    if alternateCharacters[key.primary.lowercased()] != nil {
-                        isShowingAlternates = true
-                    }
-                }
-        )
-        .simultaneousGesture(                    // visual press state
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressingDown = true  }
-                .onEnded   { _ in isPressingDown = false }
-        )
-    }
-    
-    // MARK: - Manolo Effects
-    
-    private func triggerManoloEffect() {
-        // Trigger a global shockwave notification so all keys "bound"
-        NotificationCenter.default.post(name: NSNotification.Name("ShockwaveTriggered"), object: nil)
-        
-        // Haptic feedback (not all Macs support this but it's good practice)
-        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
-    }
-    
-    private func applyBoundEffect() {
-        let intensity: CGFloat = 8.0
-        withAnimation(.spring(response: 0.15, dampingFraction: 0.2, blendDuration: 0)) {
-            shakeOffset = CGSize(
-                width: CGFloat.random(in: -intensity...intensity),
-                height: CGFloat.random(in: -intensity...intensity)
-            )
-        }
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
-                shakeOffset = .zero
-            }
-        }
-    }
-
-    // MARK: Label
-
-    @ViewBuilder
-    private var keyLabel: some View {
-        ZStack(alignment: .topTrailing) {
-            Group {
-                if let sym = key.sfSymbol {
-                    Image(systemName: sym)
-                        .font(.system(size: fontSize, weight: .medium))
-                        .foregroundStyle(isLocked ? Color.orange : (isActive ? Color.accentColor : viewModel.theme.keyForeground))
-                } else {
-                    if shouldStackLabels {
-                        VStack(spacing: height * 0.02) {
-                            Text(key.secondary)
-                                .font(.system(size: fontSize * 0.70, weight: .medium, design: .rounded))
-                                .foregroundStyle(viewModel.theme.keyForeground.opacity(viewModel.isUpperCase ? 1.0 : 0.4))
-                            Text(key.primary)
-                                .font(.system(size: fontSize, weight: viewModel.isUpperCase ? .regular : .semibold, design: .rounded))
-                                .foregroundStyle(viewModel.theme.keyForeground.opacity(!viewModel.isUpperCase ? 1.0 : 0.4))
-                        }
-                    } else {
-                        let text = displayText
-                        Text(text)
-                            .font(
-                                .system(size: fontSize, weight: text.count == 1 ? .regular : .semibold, design: .rounded)
-                            )
-                            .foregroundStyle(isLocked ? Color.orange : (isActive ? Color.accentColor : viewModel.theme.keyForeground))
-                            .shadow(color: .black.opacity(viewModel.theme.textShadow ? 0.5 : 0), radius: 2, x: 0, y: 1)
-                    }
-                }
-            }
-            
-            if isLocked {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 5, height: 5)
-                    .padding(3)
-            } else if isActive {
-                Circle()
-                    .fill(Color.accentColor)
-                    .frame(width: 5, height: 5)
-                    .padding(3)
-            }
-        }
-    }
-    
-    private var shouldStackLabels: Bool {
-        if case .character = key.action {
-            let letters = CharacterSet.letters
-            if let scalar = key.primary.unicodeScalars.first, letters.contains(scalar) {
-                return false
-            }
-            return key.primary != key.secondary
-        }
-        return false
-    }
-
-    private var displayText: String {
-        if case .character = key.action {
-            return viewModel.isUpperCase ? key.secondary : key.primary
-        }
-        return key.primary
-    }
-
-    private var isActive: Bool {
-        switch key.action {
-        case .shift:               return viewModel.heldModifiers.contains(.shift)
-        case .capsLock:            return viewModel.isCapsLockActive
-        case .modifier(let mod, _): return viewModel.heldModifiers.contains(mod)
-        default:                   return false
-        }
-    }
-
-    private var isLocked: Bool {
-        switch key.action {
-        case .shift:               return viewModel.lockedModifiers.contains(.shift)
-        case .capsLock:            return viewModel.isCapsLockActive
-        case .modifier(let mod, _): return viewModel.lockedModifiers.contains(mod)
-        default:                   return false
-        }
-    }
-
-    // MARK: Action
-
-    private func triggerKey() {
-        switch key.action {
-        case .character(let kc):        viewModel.pressCharacter(keyCode: kc)
-        case .fixed(let kc):            viewModel.pressRaw(keyCode: kc)
-        case .modifier(let mod, _):     viewModel.pressModifier(modifier: mod)
-        case .shift:                    viewModel.toggleModifier(.shift)
-        case .capsLock:                 viewModel.toggleCapsLock()
-        case .emojiPicker:
-            KeyEventSender.shared.openEmojiPicker()
-        case .displayRotation:
-            viewModel.playButtonSound()
-            let success = DisplayRotationManager.shared.toggle180Rotation()
-            if !success {
-                let alert = NSAlert()
-                alert.messageText = "Display Rotation Not Supported"
-                alert.informativeText = """
-                Your display does not support programmatic rotation.
-                
-                This is common for:
-                • Internal laptop displays (built-in screens)
-                • Some external monitors
-                
-                Workarounds:
-                • Use System Settings > Displays > Rotation (if available)
-                • Connect an external monitor that supports rotation
-                • Use third-party apps like BetterDisplay or DisplayLink
-                
-                The rotation feature works best with external displays that support it.
-                """
-                alert.alertStyle = .informational
-                alert.addButton(withTitle: "OK")
-                alert.addButton(withTitle: "Open System Settings")
-                let response = alert.runModal()
-                
-                if response == .alertSecondButtonReturn {
-                    // Open System Settings > Displays
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.displays") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-            }
-        }
-    }
-    
-    private func sendUnicodeCharacter(_ char: String) {
-        let source = CGEventSource(stateID: .hidSystemState)
-        guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else { return }
-        
-        var uniChars = Array(char.utf16)
-        keyDown.keyboardSetUnicodeString(stringLength: uniChars.count, unicodeString: &uniChars)
-        keyUp.keyboardSetUnicodeString(stringLength: uniChars.count, unicodeString: &uniChars)
-        
-        keyDown.post(tap: .cgSessionEventTap)
-        keyUp.post(tap: .cgSessionEventTap)
-        
-        if viewModel.shouldAutoReleaseModifier(.shift) {
-            viewModel.heldModifiers.remove(.shift)
-        }
-    }
-    
-    // MARK: – Shockwave Refractive Warp
-    
-    private func startWarpAnimation() {
-        let displayLink = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { timer in
-            let now = Date().timeIntervalSinceReferenceDate
-            let elapsed = now - viewModel.shockwaveStartTime
-            
-            // Increased duration to 1.8s
-            if elapsed > 1.8 || !viewModel.shockwaveActive {
-                timer.invalidate()
-                withAnimation(.easeOut(duration: 0.15)) {
-                    warpOffset = .zero
-                    warpScale = 1.0
-                }
-                return
-            }
-            
-            let origin = viewModel.shockwaveOrigin
-            let dx = keyCenterInGlobal.x - origin.x
-            let dy = keyCenterInGlobal.y - origin.y
-            let distance = sqrt(dx * dx + dy * dy)
-            
-            let speed: CGFloat = 1800.0 // slightly faster
-            let damping: CGFloat = 2.0 // less damping, carries further
-            let frequency: CGFloat = 25.0 // slightly wider waves
-            
-            let waveFront = speed * elapsed
-            let distFromWave = abs(distance - waveFront)
-            
-            // Widened the interaction threshold so keys feel it longer
-            guard distFromWave < 250 else {
-                warpOffset = .zero
-                warpScale = 1.0
-                return
-            }
-            
-            let falloff = exp(-damping * elapsed) * (1.0 - distFromWave / 250.0)
-            let phase = (distance / speed - elapsed) * frequency
-            let amplitude = sin(Double(phase)) * falloff
-            
-            // Massively increased the visual displacement (18 -> 45)
-            warpOffset = CGSize(
-                width: (distance > 0 ? dx / distance : 0) * amplitude * 45,
-                height: (distance > 0 ? dy / distance : 0) * amplitude * 45
-            )
-            // Increased scale warping (12% -> 25%)
-            warpScale = 1.0 + amplitude * 0.25
-        }
-        RunLoop.main.add(displayLink, forMode: .common)
     }
 }
 
@@ -1823,45 +1209,21 @@ struct InlineSettingsView: View {
                     
                     Divider()
                     
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("EXCLUDED APPS").font(.caption).foregroundStyle(Color.secondary)
-                        ForEach(Array(viewModel.excludedApps.sorted()), id: \.self) { bundleId in
-                            HStack {
-                                Text(bundleId).font(.caption).lineLimit(1).foregroundStyle(Color.primary)
-                                Spacer()
-                                Button { viewModel.removeExcludedApp(bundleId) } label: {
-                                    Image(systemName: "minus.circle.fill").foregroundStyle(Color.red)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        
-                        Button("+ Add App...") {
-                            selectApplication()
-                        }
-                        .font(.caption).buttonStyle(.borderless)
-                        .foregroundStyle(Color.accentColor)
-                    }
+                    TypingSettings(viewModel: viewModel)
+                    
+                    Divider()
+                    
+                    AccessSettings(viewModel: viewModel)
+                    
+                    Divider()
+                    
+                    ProfileListView(viewModel: viewModel)
                 }
                 .padding()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.primary.opacity(0.02))
-    }
-    
-    private func selectApplication() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = false
-        
-        if panel.runModal() == .OK, let url = panel.url {
-            if let bundle = Bundle(url: url), let bundleId = bundle.bundleIdentifier {
-                viewModel.addExcludedApp(bundleId)
-            }
-        }
     }
 }
 
@@ -2135,7 +1497,7 @@ struct ThunderBackgroundEffect: View {
     @State private var animationPhase: CGFloat = 0
     
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.05)) { timeline in
+        EffectTimeline { timeline in
             let now = timeline.date.timeIntervalSinceReferenceDate
             
             Canvas { context, size in
@@ -2176,7 +1538,7 @@ struct ThunderGlowEffect: View {
     @State private var glowIntensity: Double = 0.3
     
     var body: some View {
-        TimelineView(.animation) { timeline in
+        EffectTimeline { timeline in
             let now = timeline.date.timeIntervalSinceReferenceDate
             let pulse = sin(now * 3) * 0.2 + 0.3
             
@@ -2200,85 +1562,17 @@ struct ThunderGlowEffect: View {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// MARK: – ShockwaveLayer
+// MARK: – KeyCapStyle
 // ═══════════════════════════════════════════════════════════════════════════
 
-struct ShockwaveLayer: View {
-    @Bindable var viewModel: KeyboardViewModel
-    
-    var body: some View {
-        GeometryReader { geo in
-            TimelineView(.animation(minimumInterval: 0.016)) { timeline in
-                Canvas { context, size in
-                    guard viewModel.shockwaveActive else { return }
-                    
-                    let now = timeline.date.timeIntervalSinceReferenceDate
-                    let elapsed = now - viewModel.shockwaveStartTime
-                    if elapsed > 1.8 || elapsed < 0 { return }
-                    
-                    // Convert global origin to local Canvas space
-                    let globalOrigin = viewModel.shockwaveOrigin
-                    let localFrame = geo.frame(in: .global)
-                    let origin = CGPoint(x: globalOrigin.x - localFrame.minX, y: globalOrigin.y - localFrame.minY)
-                let speed: CGFloat = 1800.0 
-                let dampingRatio: CGFloat = 2.0
-                let frequency: CGFloat = 25.0
-                
-                let falloff = exp(-dampingRatio * elapsed)
-                
-                // Draw multiple high-frequency rings for "stone in water" effect
-                for i in 0..<5 { // Increased from 4 to 5 rings
-                    let travelDist = speed * elapsed - CGFloat(i) * 60.0 // More spaced out
-                    if travelDist <= 0 { continue }
-                    
-                    // Boundary Reflection Reflection Formula (Subtle rebound)
-                    var radius = travelDist
-                    let maxR = max(size.width, size.height)
-                    if radius > maxR {
-                        radius = maxR - (radius - maxR) * 0.5 // Damped rebound
-                    }
-                    
-                    if radius <= 0 { continue }
-                    
-                    let phase = (radius / speed - elapsed) * frequency
-                    let amplitude = cos(Double(phase)) * falloff
-                    
-                    if amplitude > 0{
-                        // Increased opacity for visibility
-                        let opacity = Double(amplitude * 0.9)
-                        var path = Path()
-                        path.addEllipse(in: CGRect(x: origin.x - radius, y: origin.y - radius, width: radius * 2, height: radius * 2))
-                        
-                        context.stroke(
-                            path,
-                            with: .color(.white.opacity(opacity)),
-                            lineWidth: 4.0 * amplitude // Thicker rings
-                        )
-                    }
-                }
-            }
-            }
-            .allowsHitTesting(false)
-            .blendMode(.plusLighter)
-        }
-    }
-}
-
-// Shockwave warp logic is now inside KeyButtonView.startWarpAnimation()
-
-// ═══════════════════════════════════════════════════════════════════════════
-// MARK: – GlassKeyButtonStyle
-// ═══════════════════════════════════════════════════════════════════════════
-
-struct GlassKeyButtonStyle: ButtonStyle {
+struct KeyCapStyle: ViewModifier {
+    let pressed: Bool
     var isActive: Bool
     var isLocked: Bool = false
     var theme: KeyboardTheme
 
-    func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
-
-        configuration.label
+    func body(content: Content) -> some View {
+        content
             .foregroundStyle(isLocked ? Color.orange : (isActive ? Color.accentColor : theme.keyForeground))
             .background(keyBackground(pressed: pressed))
             .clipShape(RoundedRectangle(cornerRadius: 9))  // Increased from 8 to 9 for softer corners
@@ -2294,10 +1588,11 @@ struct GlassKeyButtonStyle: ButtonStyle {
                     )
             )
             .shadow(color: isLocked ? Color.orange.opacity(0.5) : glowColor(pressed: pressed), radius: isLocked ? 6 : glowRadius(pressed: pressed))
-            .scaleEffect(pressed ? 0.96 : 1)  // Less aggressive scale (0.96 instead of 0.94)
+            .scaleEffect(pressed ? (theme == .manolo ? 0.93 : 0.96) : 1)
             .shadow(color: theme == .glass ? .black.opacity(pressed ? 0.08 : 0.22) : .clear,
                     radius: pressed ? 2 : 4, y: pressed ? 0.5 : 2)  // More pronounced shadow for depth
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: pressed)  // Smoother animation
+            .animation(theme == .manolo ? .spring(response: 0.22, dampingFraction: 0.55)
+                                        : .spring(response: 0.25, dampingFraction: 0.6), value: pressed)
     }
 
     private func strokeColor(pressed: Bool) -> Color {
@@ -2387,7 +1682,7 @@ struct LiveFireBackground: View {
     @State private var animationPhase: CGFloat = 0
     
     var body: some View {
-        TimelineView(.animation) { timeline in
+        EffectTimeline { timeline in
             Canvas { context, size in
                 let now = timeline.date.timeIntervalSinceReferenceDate
                 
@@ -2456,48 +1751,35 @@ struct LiveFireBackground: View {
 // ═══════════════════════════════════════════════════════════════════════════
 
 struct ReactiveNeonBackground: View {
-    @State private var pulsePhase: CGFloat = 0
-    
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.016)) { timeline in
-            let now = timeline.date.timeIntervalSinceReferenceDate
-            let pulse = sin(now * 2) * 0.5 + 0.5
-            
-            ZStack {
-                Color.black.opacity(0.8)
-                
-                LinearGradient(
-                    colors: [
-                        Color.cyan.opacity(0.1 + pulse * 0.1),
-                        Color.purple.opacity(0.1 + pulse * 0.1)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                
-                // Animated grid lines
+        ZStack {
+            Color.black.opacity(0.8)
+            LinearGradient(colors: [.cyan.opacity(0.15), .purple.opacity(0.15)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+            // Only the grid is redrawn; its brightness carries the pulse.
+            EffectTimeline { timeline in
                 Canvas { context, size in
+                    let now = timeline.date.timeIntervalSinceReferenceDate
+                    let pulse = sin(now * 2) * 0.5 + 0.5
                     let spacing: CGFloat = 40
-                    let offset = (now.truncatingRemainder(dividingBy: 1.0)) * spacing
-                    
-                    for x in stride(from: -spacing + offset, through: size.width + spacing, by: spacing) {
-                        var path = Path()
-                        path.move(to: CGPoint(x: x, y: 0))
-                        path.addLine(to: CGPoint(x: x, y: size.height))
-                        context.stroke(path, with: .color(.cyan.opacity(0.05)), lineWidth: 1)
+                    let offset = now.truncatingRemainder(dividingBy: 1) * spacing
+                    var vertical = Path(), horizontal = Path()
+                    for x in stride(from: offset - spacing, through: size.width + spacing, by: spacing) {
+                        vertical.move(to: CGPoint(x: x, y: 0))
+                        vertical.addLine(to: CGPoint(x: x, y: size.height))
                     }
-                    
-                    for y in stride(from: -spacing + offset, through: size.height + spacing, by: spacing) {
-                        var path = Path()
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: size.width, y: y))
-                        context.stroke(path, with: .color(.purple.opacity(0.05)), lineWidth: 1)
+                    for y in stride(from: offset - spacing, through: size.height + spacing, by: spacing) {
+                        horizontal.move(to: CGPoint(x: 0, y: y))
+                        horizontal.addLine(to: CGPoint(x: size.width, y: y))
                     }
+                    context.stroke(vertical, with: .color(.cyan.opacity(0.05 + pulse * 0.08)), lineWidth: 1)
+                    context.stroke(horizontal, with: .color(.purple.opacity(0.05 + pulse * 0.08)), lineWidth: 1)
                 }
             }
         }
     }
 }
+
 // ═══════════════════════════════════════════════════════════════════════════
 // MARK: – PillSlider
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2559,27 +1841,25 @@ struct PillSlider: View {
 struct ThunderRainBackground: View {
     let viewModel: KeyboardViewModel
     @State private var lightningOpacity: Double = 0
-    let timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+    @Environment(\.effectsEnabled) private var effectsEnabled
     
     var body: some View {
         ZStack {
             // Rain animation
-            TimelineView(.animation) { timeline in
+            EffectTimeline { timeline in
                 Canvas { context, size in
                     let now = timeline.date.timeIntervalSinceReferenceDate
                     let particleCount = 60
                     
+                    var rain = Path()
                     for i in 0..<particleCount {
                         let x = CGFloat((Double(i) * 137.5).truncatingRemainder(dividingBy: Double(size.width)))
                         let speed = 600.0 + Double(i % 5) * 200.0 // Faster falling rain
                         let y = CGFloat((now * speed + Double(i * 20)).truncatingRemainder(dividingBy: Double(size.height)))
-                        
-                        var path = Path()
-                        path.move(to: CGPoint(x: x, y: y))
-                        path.addLine(to: CGPoint(x: x - 1, y: y + 25)) // Longer, thinner droplets
-                        
-                        context.stroke(path, with: .color(.blue.opacity(0.3)), lineWidth: 1.5)
+                        rain.move(to: CGPoint(x: x, y: y))
+                        rain.addLine(to: CGPoint(x: x - 1, y: y + 25)) // Longer, thinner droplets
                     }
+                    context.stroke(rain, with: .color(.blue.opacity(0.3)), lineWidth: 1.5)
                 }
             }
             
@@ -2589,22 +1869,39 @@ struct ThunderRainBackground: View {
                 .opacity(lightningOpacity)
                 .blendMode(.plusLighter)
         }
-        .onReceive(timer) { _ in
-            if lightningOpacity > 0 {
-                withAnimation(.easeOut(duration: 0.2)) {
-                    lightningOpacity = 0
-                }
-            } else if Double.random(in: 0...100) < 2 {
+        .task(id: effectsEnabled) {
+            // Sleeps between strikes instead of polling ten times a second.
+            while effectsEnabled, !Task.isCancelled {
+                let wait = -log(Double.random(in: 0.01...1)) * 5
+                try? await Task.sleep(for: .seconds(wait + 0.3))
+                if Task.isCancelled { return }
                 withAnimation(.easeInOut(duration: 0.05)) {
                     lightningOpacity = Double.random(in: 0.2...0.5)
                     viewModel.isLightningActive = true
                 }
-                
-                // Reset strike after a short delay
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    viewModel.isLightningActive = false
-                }
+                try? await Task.sleep(for: .milliseconds(150))
+                viewModel.isLightningActive = false
+                withAnimation(.easeOut(duration: 0.2)) { lightningOpacity = 0 }
             }
         }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MARK: – EffectTimeline
+// ═══════════════════════════════════════════════════════════════════════════
+
+extension EnvironmentValues {
+    /// False while the keyboard is hidden or covered, or with Reduce Motion on.
+    @Entry var effectsEnabled = true
+}
+
+/// The only clock theme backgrounds may use: capped, and stopped when nobody can see it.
+struct EffectTimeline<Content: View>: View {
+    @Environment(\.effectsEnabled) private var effectsEnabled
+    @ViewBuilder let content: (TimelineViewDefaultContext) -> Content
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !effectsEnabled)) { content($0) }
     }
 }

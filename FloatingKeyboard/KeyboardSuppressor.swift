@@ -84,7 +84,6 @@ final class KeyboardSuppressor {
         let registryID = event.getIntegerValueField(field87)
         
         if isInternalDevice(registryID: UInt64(registryID)) {
-            print("[KeyboardSuppressor] SUPPRESSING Event from ID: \(registryID)")
             return true
         }
         
