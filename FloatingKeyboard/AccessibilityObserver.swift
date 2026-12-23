@@ -238,6 +238,8 @@ final class AccessibilityObserver {
         observeMissionControl()
         guard !isMissionControlOpen else { return }     // nothing to type into
         observeFrontmostApp()
+        observeSpotlight()
+        followSpotlight()
         openUpFrontmostApp()
         guard AXIsProcessTrusted() else {
             return
