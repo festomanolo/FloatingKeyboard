@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var keyboardPanel: KeyboardPanel?
     private var accessibilityObserver: AccessibilityObserver?
     private var statusItem: NSStatusItem?
+    private var quitSignal: DispatchSourceSignal?
 
     // MARK: Lifecycle
 
