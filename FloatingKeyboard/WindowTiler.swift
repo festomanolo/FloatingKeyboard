@@ -44,6 +44,8 @@ nonisolated final class WindowTiler: @unchecked Sendable {
         let original: CGRect
         var target: CGRect
         var tiled: CGRect
+        /// Not where we put it any more: the user moved it. (Slow apps report the old frame for a while, so either will do.)
+        func isWhereWePutIt(_ now: CGRect) -> Bool { WindowTiler.isClose(now, tiled) || WindowTiler.isClose(now, target) }
     }
 
     private let queue = DispatchQueue(label: "manolo.FloatingKeyboard.tiler", qos: .userInteractive)
