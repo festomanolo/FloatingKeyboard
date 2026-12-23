@@ -130,9 +130,10 @@ nonisolated final class WindowTiler: @unchecked Sendable {
         for info in list {
             guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
-                  rect.intersects(screen) else { return nil }
-            return pid
-        })
+                  rect.intersects(screen) else { continue }
+            apps[pid, default: []].append(rect)
+        }
+        return apps
     }
 
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
@@ -146,20 +147,35 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     }
 
     private static func frame(_ window: AXUIElement) -> CGRect? {
-        guard let position = value(window, kAXPositionAttribute), let size = value(window, kAXSizeAttribute),
-              CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        guard let position = value(window, kAXPositionAttribute), let size = value(window, kAXSizeAttribute) else { return nil }
+        return rect(position, size)
+    }
+
+    private static func rect(_ position: CFTypeRef, _ size: CFTypeRef) -> CGRect? {
+        guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
         var frame = CGRect.zero
         guard AXValueGetValue(position as! AXValue, .cgPoint, &frame.origin),
               AXValueGetValue(size as! AXValue, .cgSize, &frame.size) else { return nil }
         return frame
     }
 
-    private static func setFrame(_ frame: CGRect, of window: AXUIElement) {
-        var origin = frame.origin, size = frame.size
-        guard let position = AXValueCreate(.cgPoint, &origin), let dimensions = AXValueCreate(.cgSize, &size) else { return }
-        // Size, move, size: macOS clips a size that doesn't fit at the old position.
-        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, dimensions)
-        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
-        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, dimensions)
+    /// Returns where the window ended up. Every call makes the app lay itself out again,
+    /// so only what differs is sent, and a second attempt is made only if the first fell short.
+    @discardableResult
+    private static func move(_ window: AXUIElement, from now: CGRect, to target: CGRect) -> CGRect {
+        var origin = target.origin, size = target.size
+        guard let position = AXValueCreate(.cgPoint, &origin), let dimensions = AXValueCreate(.cgSize, &size) else { return now }
+        let moves = now.origin != target.origin
+        // Shrink before moving down and move up before growing, so macOS never has to clip the window.
+        let sizeFirst = target.minY > now.minY
+        func send(_ name: String, _ value: AXValue) { AXUIElementSetAttributeValue(window, name as CFString, value) }
+        if sizeFirst, now.size != target.size { send(kAXSizeAttribute, dimensions) }
+        if moves { send(kAXPositionAttribute, position) }
+        if !sizeFirst, now.size != target.size { send(kAXSizeAttribute, dimensions) }
+        guard let reached = frame(window) else { return target }
+        if isClose(reached, target) { return reached }
+        send(kAXPositionAttribute, position)
+        send(kAXSizeAttribute, dimensions)
+        return frame(window) ?? reached
     }
 }
