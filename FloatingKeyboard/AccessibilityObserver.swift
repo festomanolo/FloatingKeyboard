@@ -4,12 +4,15 @@
 // Watches for text-field/text-area focus using the macOS Accessibility API and
 // automatically shows or hides the floating keyboard panel.
 //
-// Strategy (three complementary mechanisms):
+// Strategy (four complementary mechanisms):
 //   1. NSWorkspace / NSNotificationCenter notifications  → instant response to
 //      app-switch and window-focus changes.
 //   2. An AXObserver on the frontmost app's process, rebuilt on every app switch
 //                                                        → field-to-field navigation.
 //   3. A slow 2 s fallback check, for apps that don't send AX notifications.
+//
+//   4. A look at what was tapped, on every tap      → brings a hidden keyboard back even if
+//      the field already had the focus, and covers apps that report focus late or never.
 //
 // The observer tracks the previous focus state so it only triggers show/hide
 // on actual transitions (not on every timer tick).
@@ -39,16 +42,6 @@ final class AccessibilityObserver {
 
     /// Remembers the last focus state to avoid redundant show/hide calls.
     private var lastWasTextField = false
-
-    /// AX roles that should trigger the keyboard.
-    private static let textRoles: Set<String> = [
-        kAXTextFieldRole   as String,
-        kAXTextAreaRole    as String,
-        kAXComboBoxRole    as String,
-        "AXSearchField",
-        "AXTextField",      // fallback string form
-        "AXTextArea",
-    ]
 
     // MARK: – Init / Deinit
 
