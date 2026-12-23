@@ -106,7 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     }
 
-    func applicationWillTerminate(_ notification: Notification) { keyboardPanel?.prepareToQuit() }
+    func applicationWillTerminate(_ notification: Notification) {
+        accessibilityObserver?.prepareToQuit()
+        keyboardPanel?.prepareToQuit()
+    }
 
     // MARK: Accessibility Permission
 
