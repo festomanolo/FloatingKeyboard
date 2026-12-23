@@ -171,8 +171,7 @@ final class AccessibilityObserver {
         guard AXIsProcessTrusted() else {
             return
         }
-        
-        panel?.adjustLevelForIME()
+        defer { panel?.adjustLevelForIME() }   // last: it must not hold up the keyboard
         
         let systemWide = AXUIElementCreateSystemWide()
 
@@ -184,6 +183,7 @@ final class AccessibilityObserver {
         )
 
         guard err == .success, let raw = rawValue else {
+            if isShownByTap { return }
             if lastFocusedElement != nil { panel?.viewModel.typing.focusChanged(to: nil) }
             lastFocusedElement = nil
             transitionIfNeeded(inTextField: false, element: nil)
@@ -205,14 +205,8 @@ final class AccessibilityObserver {
         lastFocusedElement = element
         panel?.viewModel.typing.focusChanged(to: element)
 
-        // Read the role attribute.
-        var roleRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(
-            element,
-            kAXRoleAttribute as CFString,
-            &roleRef
-        )
-        let role = (roleRef as? String) ?? ""
+        transitionIfNeeded(inTextField: TextFieldFinder.isTextField(element), element: element)
+    }
 
         transitionIfNeeded(inTextField: Self.textRoles.contains(role), element: element)
     }
