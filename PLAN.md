@@ -14,9 +14,11 @@ What differs from the plan below:
   wins, which covers both safety rules in 3.1.
 - **Suggestions show on Touch only** by default, so Desktop keys keep their height.
 
-- **Tablet Mode works like Windows'**: Touch layout by default, full width, 48% of the screen
-  height (S 38%, M 43%), and `WindowTiler` fits every covered window into the space above, then
-  puts it back when the keyboard closes.
+- **Tablet Mode works like Windows'**: the full five-row Windows touch layout (`Tablet`) edge to
+  edge, 48% of the screen height (S 38%, M 43%). `WindowTiler` fits covered windows above it, all
+  apps at once, and puts them back when the keyboard closes.
+- **Opens for every tapped text field**: `TextFieldFinder` checks what was tapped, and switches on
+  `AXEnhancedUserInterface` in Chromium browsers and Firefox, which otherwise hide web text fields.
 
 Still to check by hand: a real touchscreen, window tiling with your everyday apps, text reading in each app on the Phase 5 list,
 Instruments' Animation Hitches, the switch with real hardware, and the comparison with Apple's
