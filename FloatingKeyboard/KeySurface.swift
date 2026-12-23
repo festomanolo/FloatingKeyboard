@@ -173,6 +173,9 @@ final class KeySurfaceController {
         case .touchLayer(let layer):
             viewModel.playButtonSound()
             viewModel.touchLayer = layer
+        case .hideKeyboard:
+            viewModel.playButtonSound()
+            AppDelegate.shared?.keyboardPanel?.hide()
         case .gap: break
         }
     }
@@ -462,6 +465,8 @@ struct KeyCapView: View {
         case .emojiPicker:     return "Emoji"
         case .displayRotation: return "Rotate display"
         case .fixed(51):       return "Delete"
+        case .fixed(49):       return "Space"
+        case .hideKeyboard:    return "Hide keyboard"
         case .fixed(36), .fixed(76): return "Return"
         case .fixed(123):      return "Left arrow"
         case .fixed(124):      return "Right arrow"
