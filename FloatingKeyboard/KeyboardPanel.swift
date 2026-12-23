@@ -287,7 +287,7 @@ final class KeyboardPanel: NSPanel {
                 self.isHiding = false
                 self.orderOut(nil)
                 self.alphaValue = 1
-                self.setFrame(restingFrame, display: false)     // so it comes back where it was
+                self.setFrame(self.restingFrame, display: false)     // so it comes back where it was
             })
         } else {
             orderOut(nil)
@@ -390,18 +390,19 @@ final class KeyboardPanel: NSPanel {
         let height = (full.height * TabletGeometry.heightShare(viewModel.activeSizePreset)).rounded()
         let target = NSRect(x: full.minX, y: full.minY, width: full.width, height: height)
 
+        // Accessibility measures from the top left of the primary screen.
+        let top = NSScreen.screens.first?.frame.maxY ?? full.maxY
+        let screenRect = CGRect(x: full.minX, y: top - full.maxY, width: full.width, height: full.height)
+        let menuBar = full.maxY - screen.visibleFrame.maxY
+        // First, so the windows move while the keyboard slides in, not after it.
+        tiler.tile(into: CGRect(x: full.minX, y: screenRect.minY + menuBar, width: full.width, height: full.height - menuBar - height),
+                   screen: screenRect)
+
         if floatingFrame == nil { floatingFrame = frame }
         minSize = NSSize(width: 760, height: 260)
         maxSize = full.size
         if frame != target { setFrame(target, display: true) }
         show()
-
-        // Accessibility measures from the top left of the primary screen.
-        let top = NSScreen.screens.first?.frame.maxY ?? full.maxY
-        let screenRect = CGRect(x: full.minX, y: top - full.maxY, width: full.width, height: full.height)
-        let menuBar = full.maxY - screen.visibleFrame.maxY
-        let area = CGRect(x: full.minX, y: screenRect.minY + menuBar, width: full.width, height: full.height - menuBar - height)
-        tiler.tile(into: area, screen: screenRect)
     }
 
     func tabletModeChanged() {
