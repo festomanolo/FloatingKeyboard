@@ -20,6 +20,7 @@ struct KeySpec: Identifiable {
         case text(String)           // types this exact text, whatever the keyboard language
         case shortcut(CGKeyCode, Set<ModifierKey>)  // e.g. ⌘D
         case touchLayer(TouchLayer) // Touch layout: letters / symbols
+        case hideKeyboard
         case gap                    // empty space that shapes a row
     }
 
@@ -184,7 +185,7 @@ let kNumpadRow5: [KeySpec] = [
 // MARK: – Touch layout (large keys, four rows)
 // ═══════════════════════════════════════════════════════════════════════════
 
-enum TouchLayer { case letters, symbols, moreSymbols }
+enum TouchLayer { case letters, symbols, moreSymbols, function }
 
 private func text(_ s: String, flex: CGFloat = 1) -> KeySpec {
     KeySpec(label: s, flex: flex, action: .text(s))
