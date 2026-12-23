@@ -730,7 +730,7 @@ struct TabletTests {
         let vm = Fixture().vm
         vm.layout = .full
         vm.isTabletModeEnabled = true
-        #expect(vm.activeLayout == .touch)
+        #expect(vm.activeLayout == .tablet)
         vm.selectLayout(.compact)
         #expect(vm.activeLayout == .compact)
         vm.isTabletModeEnabled = false
@@ -749,7 +749,43 @@ struct TabletTests {
         try await Task.sleep(for: .milliseconds(300))
         host.layoutSubtreeIfNeeded()
         #expect(height == 518)
-        #expect(f.vm.surface.grid.keys.allSatisfy { $0.rect.height > 90 })
+        #expect(f.vm.surface.grid.keys.allSatisfy { $0.rect.height > 70 })
+    }
+
+    @Test("Every row of the Windows layout reaches both edges, on one grid")
+    func windowsLayout() throws {
+        for layer in [TouchLayer.letters, .function] {
+            let grid = KeyGrid(.init(layout: .tablet, size: CGSize(width: 1920, height: 400), touchLayer: layer))
+            let rows = Dictionary(grouping: grid.keys, by: \.rect.minY)
+            #expect(rows.count == 5)
+            for row in rows.values {
+                #expect(abs(row.map(\.rect.minX).min()! - 2.5) < 0.01)
+                #expect(abs(row.map(\.rect.maxX).max()! - 1917.5) < 0.01)
+            }
+            // A tap on the very edge of the screen still presses the outer key.
+            for y in rows.keys { #expect(grid.key(at: CGPoint(x: 0, y: y + 20)) != nil && grid.key(at: CGPoint(x: 1919.5, y: y + 20)) != nil) }
+            func arrow(_ code: CGKeyCode) throws -> CGRect {
+                try #require(grid.keys.first { if case .fixed(code) = $0.spec.action { return true }; return false }).rect
+            }
+            #expect(try abs(arrow(126).midX - arrow(125).midX) < 0.01)
+        }
+    }
+
+    @Test("Fn swaps the number row for F1–F12 and back")
+    func functionKeys() {
+        let f = Fixture()
+        f.vm.isTabletModeEnabled = true
+        f.tap(f.key("Fn", in: .tablet))
+        #expect(f.vm.touchLayer == .function)
+        f.tap(f.key("Fn", in: .tablet, layer: .function))
+        #expect(f.vm.touchLayer == .letters)
+        #expect(!kTabletFunction[0].contains { $0.primary == "1" } && kTabletFunction[0].contains { $0.primary == "F12" })
+    }
+
+    @Test("Browsers that hide web text fields are recognised")
+    func browsers() {
+        #expect(TextFieldFinder.isBrowser("com.google.Chrome") && TextFieldFinder.isBrowser("company.thebrowser.Browser"))
+        #expect(!TextFieldFinder.isBrowser("com.apple.Safari") && !TextFieldFinder.isBrowser("com.apple.Terminal"))
     }
 
     @Test("A big window fills the space above; halves stay side by side")
