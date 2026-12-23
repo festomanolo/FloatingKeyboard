@@ -4,11 +4,12 @@
 // Watches for text-field/text-area focus using the macOS Accessibility API and
 // automatically shows or hides the floating keyboard panel.
 //
-// Strategy (two complementary mechanisms):
+// Strategy (three complementary mechanisms):
 //   1. NSWorkspace / NSNotificationCenter notifications  → instant response to
 //      app-switch and window-focus changes.
-//   2. A 0.4 s repeating timer                           → catches field-to-field
-//      navigation inside the same app (which doesn't always fire a notification).
+//   2. An AXObserver on the frontmost app's process, rebuilt on every app switch
+//                                                        → field-to-field navigation.
+//   3. A slow 2 s fallback check, for apps that don't send AX notifications.
 //
 // The observer tracks the previous focus state so it only triggers show/hide
 // on actual transitions (not on every timer tick).
@@ -36,8 +37,6 @@ final class AccessibilityObserver {
     private var observers: [NSObjectProtocol] = []
     private var hideWorkItem: DispatchWorkItem?
 
-    private let instanceID = UUID().uuidString.prefix(4)
-
     /// Remembers the last focus state to avoid redundant show/hide calls.
     private var lastWasTextField = false
 
@@ -63,17 +62,17 @@ final class AccessibilityObserver {
     }
 
     private var axObserver: AXObserver?
-    private var runLoopSource: CFRunLoopSource?
-    private var isAXObserverSetup = false
+    private var observedPID: pid_t = 0
 
     // MARK: – Start
 
     func startObserving() {
         registerNotifications()
         startPollingTimer()
-        if AXIsProcessTrusted() {
-            setupAXObserver()
-        }
+        panel?.viewModel.frontmostAppChanged(to: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        // An app that has stopped responding must not freeze the keyboard with it.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
+        observeFrontmostApp()
     }
 
     // MARK: – Notifications
@@ -86,8 +85,13 @@ final class AccessibilityObserver {
         let a = ws.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.checkFocus() }
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated {
+                self?.panel?.viewModel.frontmostAppChanged(to: app?.bundleIdentifier)
+                self?.observeFrontmostApp()
+                self?.checkFocus()
+            }
         }
 
         // Window focus
@@ -108,9 +112,11 @@ final class AccessibilityObserver {
                 if isTablet && !self.lastWasTextField {
                     // Hide immediately when tablet mode turns on, if not in a text field
                     self.hideWorkItem?.cancel()
-                    self.panel?.restorePreviousWindowIfNeeded()
+                    self.panel?.tabletModeChanged()
                     self.panel?.hide()
                 } else {
+                    self.panel?.tabletModeChanged()
+                    self.lastFocusedElement = nil   // apply the new mode to the field already in focus
                     self.checkFocus()
                 }
             }
@@ -122,48 +128,41 @@ final class AccessibilityObserver {
     // MARK: – Polling timer
 
     private func startPollingTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.checkFocus() }
         }
-        timer?.tolerance = 0.1
+        timer?.tolerance = 0.5
     }
 
     // MARK: – AXObserver setup
 
-    private func setupAXObserver() {
-        print("[AXObserver:\(instanceID)] Attempting to create AXObserver...")
-        var observerRaw: AXObserver?
-        let err = AXObserverCreate(0, axObserverCallback, &observerRaw)
-        if err != .success {
-            print("[AXObserver:\(instanceID)] AXObserverCreate failed with error: \(err.rawValue)")
-            isAXObserverSetup = false
-            return
-        }
-        guard let observer = observerRaw else { 
-            print("[AXObserver:\(instanceID)] AXObserverCreate succeeded but observer is nil")
-            isAXObserverSetup = false
-            return 
-        }
-        
-        axObserver = observer
-        let systemWide = AXUIElementCreateSystemWide()
+    /// Watches focus changes inside the frontmost app. Does nothing if it is already watched.
+    private func observeFrontmostApp() {
+        guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication else { return }
+        let pid = app.processIdentifier
+        guard pid != observedPID, pid != ProcessInfo.processInfo.processIdentifier else { return }
+        stopAXObserver()
+
+        var created: AXObserver?
+        guard AXObserverCreate(pid, axObserverCallback, &created) == .success, let observer = created else { return }
+        let element = AXUIElementCreateApplication(pid)
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
-        
-        let addErr = AXObserverAddNotification(
-            observer,
-            systemWide,
-            kAXFocusedUIElementChangedNotification as CFString,
-            selfPtr
-        )
-        if addErr != .success {
-            print("[AXObserver:\(instanceID)] AXObserverAddNotification failed: \(addErr.rawValue)")
+        let focused = AXObserverAddNotification(observer, element, kAXFocusedUIElementChangedNotification as CFString, selfPtr)
+        AXObserverAddNotification(observer, element, kAXFocusedWindowChangedNotification as CFString, selfPtr)
+        // Still launching, or no AX support: leave observedPID unset so the fallback check retries.
+        guard focused == .success else { return }
+
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        axObserver = observer
+        observedPID = pid
+    }
+
+    private func stopAXObserver() {
+        if let axObserver {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(axObserver), .commonModes)
         }
-        
-        let rls = AXObserverGetRunLoopSource(observer)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), rls, .defaultMode)
-        runLoopSource = rls
-        isAXObserverSetup = true
-        print("[AXObserver:\(instanceID)] AXObserver setup successfully.")
+        axObserver = nil
+        observedPID = 0
     }
 
     // MARK: – Focus check
@@ -173,12 +172,8 @@ final class AccessibilityObserver {
     /// Query the system-wide focused UI element and show/hide the keyboard
     /// only when the focus state actually changes.
     func checkFocus() {
-        if !isAXObserverSetup && AXIsProcessTrusted() {
-            print("[AXObserver:\(instanceID)] Setup triggered inside checkFocus")
-            setupAXObserver()
-        }
+        observeFrontmostApp()
         guard AXIsProcessTrusted() else {
-            print("[AXObserver:\(instanceID)] Not trusted in checkFocus, ignoring")
             return
         }
         
@@ -194,18 +189,13 @@ final class AccessibilityObserver {
         )
 
         guard err == .success, let raw = rawValue else {
-            if err != .success {
-                print("[AXObserver:\(instanceID)] Error copying focused element attribute: \(err.rawValue)")
-            } else {
-                // This is normal if no element is focused or if switching apps
-            }
+            if lastFocusedElement != nil { panel?.viewModel.typing.focusChanged(to: nil) }
             lastFocusedElement = nil
             transitionIfNeeded(inTextField: false, element: nil)
             return
         }
 
         guard CFGetTypeID(raw) == AXUIElementGetTypeID() else {
-            print("[AXObserver:\(instanceID)] Focused attribute value is not an AXUIElement")
             lastFocusedElement = nil
             transitionIfNeeded(inTextField: false, element: nil)
             return
@@ -218,6 +208,7 @@ final class AccessibilityObserver {
             return // Deduplicate the exact same element
         }
         lastFocusedElement = element
+        panel?.viewModel.typing.focusChanged(to: element)
 
         // Read the role attribute.
         var roleRef: CFTypeRef?
@@ -227,7 +218,6 @@ final class AccessibilityObserver {
             &roleRef
         )
         let role = (roleRef as? String) ?? ""
-        print("[AXObserver:\(instanceID)] Found role: \(role)")
 
         transitionIfNeeded(inTextField: Self.textRoles.contains(role), element: element)
     }
@@ -235,13 +225,11 @@ final class AccessibilityObserver {
     // MARK: – State transition
 
     private func transitionIfNeeded(inTextField: Bool, element: AXUIElement?) {
-        print("[AXObserver:\(instanceID)] transitionIfNeeded inTextField=\(inTextField), hasElement=\(element != nil)")
         var shouldShow = inTextField
         let viewModel = panel?.viewModel
         
         if shouldShow {
             if viewModel?.isAutoShowEnabled == false {
-                print("[AXObserver:\(instanceID)] Auto-Show is disabled, setting shouldShow to false")
                 shouldShow = false
             }
             if let frontmostId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
@@ -259,18 +247,16 @@ final class AccessibilityObserver {
         lastWasTextField = shouldShow
 
         if shouldShow {
+            hideWorkItem?.cancel()   // straight from one text field to another: don't blink
             let tabletEnabled = viewModel?.isTabletModeEnabled == true
-            print("[AXObserver:\(instanceID)] Triggering show logic. Tablet Mode: \(tabletEnabled), StateChanged: \(stateChanged)")
             if tabletEnabled {
-                panel?.showForTabletMode(focusedElement: element)
+                panel?.showForTabletMode()
             } else if stateChanged {
                 panel?.show()
             }
         } else if stateChanged {
-            print("[AXObserver:\(instanceID)] Triggering hide logic.")
             hideWorkItem?.cancel()
             let item = DispatchWorkItem { [weak self] in
-                self?.panel?.restorePreviousWindowIfNeeded()
                 self?.panel?.hide()
             }
             hideWorkItem = item
