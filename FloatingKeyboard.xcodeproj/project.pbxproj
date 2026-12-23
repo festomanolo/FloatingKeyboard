@@ -67,6 +67,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8378F4402F5E1B50009B6093 /* Build configuration list for PBXNativeTarget "FloatingKeyboard" */;
 			buildPhases = (
+				F4E000012F5E1B4A009B6093 /* Build language engine (Rust) */,
 				8378F4312F5E1B4A009B6093 /* Sources */,
 				8378F4322F5E1B4A009B6093 /* Frameworks */,
 				8378F4332F5E1B4A009B6093 /* Resources */,
@@ -163,6 +164,25 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		F4E000012F5E1B4A009B6093 /* Build language engine (Rust) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build language engine (Rust)";
+			outputPaths = (
+				"$(PROJECT_DIR)/fk-engine/target/universal/libfk_engine.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$PROJECT_DIR/fk-engine/build-universal.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		8378F4312F5E1B4A009B6093 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -237,7 +257,9 @@
 				DEVELOPMENT_TEAM = Z8FHM5M8LV;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/fk-engine/target/universal";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/fk-engine/include";
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -301,7 +323,9 @@
 				DEVELOPMENT_TEAM = Z8FHM5M8LV;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/fk-engine/target/universal";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/fk-engine/include";
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
