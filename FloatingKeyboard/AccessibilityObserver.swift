@@ -208,12 +208,72 @@ final class AccessibilityObserver {
         transitionIfNeeded(inTextField: TextFieldFinder.isTextField(element), element: element)
     }
 
-        transitionIfNeeded(inTextField: Self.textRoles.contains(role), element: element)
+    // MARK: – Taps
+
+    private var tapMonitor: Any?
+    private var tapTask: Task<Void, Never>?
+    /// The keyboard is up because of a tap, in an app that doesn't say what has the focus.
+    private var isShownByTap = false
+
+    private func startTapMonitor() {
+        tapMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tapped() }
+        }
     }
+
+    private func tapped() {
+        // The hide button must not count as a tap on whatever lies behind it.
+        guard panel?.covers(NSEvent.mouseLocation) != true else { return }
+        tapTask?.cancel()
+        isShownByTap = false
+        guard panel?.viewModel.isAutoShowEnabled == true, AXIsProcessTrusted(), let point = CGEvent(source: nil)?.location else { return }
+        tapTask = Task { [weak self] in
+            // Usually answered at once; the later tries are for pages and windows still opening.
+            for delay in [0, 80, 200, 400, 600] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                if Task.isCancelled { return }
+                let isText = await Task.detached(priority: .userInitiated) { TextFieldFinder.isTextField(at: point) }.value
+                if Task.isCancelled { return }
+                if isText {
+                    self?.isShownByTap = true
+                    self?.transitionIfNeeded(inTextField: true, element: nil, tapped: true)
+                    return
+                }
+                self?.checkFocus()   // tapped away: hide without waiting for the app to report it
+            }
+        }
+    }
+
+    // MARK: – Browsers
+
+    private var openedBrowsers: Set<pid_t> = []
+    private var askedApps: Set<pid_t> = []
+
+    /// Asks a browser or Electron app, once, to report its text fields.
+    private func openUpFrontmostApp() {
+        guard panel?.viewModel.isAutoShowEnabled == true, AXIsProcessTrusted(),
+              let app = NSWorkspace.shared.frontmostApplication, let bundleID = app.bundleIdentifier,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              askedApps.insert(app.processIdentifier).inserted else { return }
+        let pid = app.processIdentifier
+        Task { [weak self] in
+            let opened = await Task.detached { TextFieldFinder.openUp(pid: pid, bundleID: bundleID) }.value
+            guard opened else { return }
+            self?.openedBrowsers.insert(pid)
+            // It takes the browser a moment to describe the page.
+            for delay in [500, 1000] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                self?.checkFocus()
+            }
+        }
+    }
+
+    /// Leaves the browsers as they were.
+    func prepareToQuit() { openedBrowsers.forEach(TextFieldFinder.closeAgain) }
 
     // MARK: – State transition
 
-    private func transitionIfNeeded(inTextField: Bool, element: AXUIElement?) {
+    private func transitionIfNeeded(inTextField: Bool, element: AXUIElement?, tapped: Bool = false) {
         var shouldShow = inTextField
         let viewModel = panel?.viewModel
         
@@ -240,7 +300,7 @@ final class AccessibilityObserver {
             let tabletEnabled = viewModel?.isTabletModeEnabled == true
             if tabletEnabled {
                 panel?.showForTabletMode()
-            } else if stateChanged {
+            } else if stateChanged || tapped {
                 panel?.show()
             }
         } else if stateChanged {
