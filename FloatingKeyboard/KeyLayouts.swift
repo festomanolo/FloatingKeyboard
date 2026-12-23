@@ -320,7 +320,9 @@ extension KeyGrid {
         var area = CGRect(origin: .zero, size: request.size).insetBy(dx: 0, dy: 2)
         var keys: [PlacedKey] = []
 
-        if !request.extraRow.isEmpty {
+        // The Tablet layout already has Esc, Tab, the arrows and so on; only show what it lacks.
+        let extra = request.extraRow.map(\.spec).filter { request.layout != .tablet || !$0.isOnTabletLayout }
+        if !extra.isEmpty {
             let rowCount: CGFloat = request.layout == .touch ? 4 : (request.layout == .tablet ? 5 : 6)
             let height = max(20, (area.height - Self.spacing * rowCount) / (rowCount + 1))
             let strip = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
