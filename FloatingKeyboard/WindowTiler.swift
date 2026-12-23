@@ -42,7 +42,10 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     private struct Moved {
         let window: AXUIElement
         let original: CGRect
+        var target: CGRect
         var tiled: CGRect
+        /// Not where we put it any more: the user moved it. (Slow apps report the old frame for a while, so either will do.)
+        func isWhereWePutIt(_ now: CGRect) -> Bool { WindowTiler.isClose(now, tiled) || WindowTiler.isClose(now, target) }
     }
 
     private let queue = DispatchQueue(label: "manolo.FloatingKeyboard.tiler", qos: .userInteractive)
@@ -56,7 +59,7 @@ nonisolated final class WindowTiler: @unchecked Sendable {
                 // Skip apps whose windows all fit, or are where we last put them (some refuse to shrink fully).
                 let known = moved[pid] ?? []
                 return frames.contains { frame in
-                    frame.maxY > area.maxY + 1 && !known.contains { Self.isClose($0.tiled, frame) }
+                    frame.maxY > area.maxY + 1 && !known.contains { $0.isWhereWePutIt(frame) }
                 } || known.contains { $0.tiled.maxY < area.maxY - 1 && $0.original.maxY > area.maxY + 1 }
             }.map(\.key)) { Self.tile(pid: $0, known: $1, into: area, screen: screen) }
         }
@@ -70,7 +73,7 @@ nonisolated final class WindowTiler: @unchecked Sendable {
         update(Array(moved.keys)) { _, windows in
             for item in windows {
                 // Moved or resized by the user since: it is where they want it.
-                guard let now = Self.frame(item.window), Self.isClose(now, item.tiled) else { continue }
+                guard let now = Self.frame(item.window), item.isWhereWePutIt(now) else { continue }
                 Self.move(item.window, from: now, to: item.original)
             }
             return []
@@ -110,7 +113,12 @@ nonisolated final class WindowTiler: @unchecked Sendable {
             guard let target = TabletGeometry.fit(source, in: area, resizable: canResize), !isClose(target, now) else { continue }
             // Apps may round the size (Terminal keeps whole rows), so remember what it really became.
             let tiled = move(window, from: now, to: target)
-            if let index { known[index].tiled = tiled } else { known.append(Moved(window: window, original: now, tiled: tiled)) }
+            if let index {
+                known[index].target = target
+                known[index].tiled = tiled
+            } else {
+                known.append(Moved(window: window, original: now, target: target, tiled: tiled))
+            }
         }
         return known
     }
@@ -126,9 +134,15 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     private static func coveredApps(on screen: CGRect) -> [pid_t: [CGRect]] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let own = ProcessInfo.processInfo.processIdentifier
+        #if DEBUG
+        // Test runs leave the developer's windows alone: FK_TILE_ONLY="123,456" (process IDs, may be empty).
+        let only = ProcessInfo.processInfo.environment["FK_TILE_ONLY"].map { $0.split(separator: ",").compactMap { pid_t($0) } }
+        #else
+        let only: [pid_t]? = nil
+        #endif
         var apps: [pid_t: [CGRect]] = [:]
         for info in list {
-            guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
+            guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own, only?.contains(pid) != false,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
                   rect.intersects(screen) else { continue }
             apps[pid, default: []].append(rect)

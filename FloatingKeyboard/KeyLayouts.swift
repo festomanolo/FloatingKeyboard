@@ -280,6 +280,17 @@ let kTabletFunction: [[KeySpec]] =
     + tabletMiddle + [tabletBottomRow(fnOpens: .letters)]
 
 extension KeySpec {
+    var isOnTabletLayout: Bool {
+        kTabletLetters.joined().contains { key in
+            switch (action, key.action) {
+            case (.fixed(let a), .fixed(let b)), (.character(let a), .character(let b)): return a == b
+            case (.modifier(let a, _), .modifier(let b, _)): return a == b
+            case (.text(let text), .character): return key.primary == text || key.secondary == text
+            default: return false
+            }
+        }
+    }
+
     var isCharacter: Bool { if case .character = action { return true }; return false }
     var isLetter: Bool {
         guard case .character = action, primary.count == 1, let c = primary.first else { return false }
@@ -309,11 +320,13 @@ extension KeyGrid {
         var area = CGRect(origin: .zero, size: request.size).insetBy(dx: 0, dy: 2)
         var keys: [PlacedKey] = []
 
-        if !request.extraRow.isEmpty {
+        // The Tablet layout already has Esc, Tab, the arrows and so on; only show what it lacks.
+        let extra = request.extraRow.map(\.spec).filter { request.layout != .tablet || !$0.isOnTabletLayout }
+        if !extra.isEmpty {
             let rowCount: CGFloat = request.layout == .touch ? 4 : (request.layout == .tablet ? 5 : 6)
             let height = max(20, (area.height - Self.spacing * rowCount) / (rowCount + 1))
             let strip = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
-            keys += Self.place(rows: [request.extraRow.map(\.spec)], in: strip)
+            keys += Self.place(rows: [extra], in: strip)
             area.origin.y += height + Self.spacing
             area.size.height -= height + Self.spacing
         }

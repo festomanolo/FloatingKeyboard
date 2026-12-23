@@ -221,9 +221,14 @@ final class KeyboardPanel: NSPanel {
     private func installSwiftUI() {
         let root = KeyboardContainerView(viewModel: viewModel)
         let host = NSHostingView(rootView: root)
-        host.frame = contentView?.bounds ?? .zero
+        // This panel sizes itself. A hosting view that is the window's own content view takes over
+        // the window's size and limits (it shrank the keyboard to a strip), so it gets a plain parent.
+        host.sizingOptions = []
+        let container = NSView(frame: contentView?.bounds ?? .zero)
+        host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
-        contentView = host
+        container.addSubview(host)
+        contentView = container
     }
 
     // MARK: – Show / Hide with animation
