@@ -29,6 +29,7 @@ struct SafariTabPill: View {
         case .compact: return "rectangle.compress.vertical"
         case .numpad:  return "square.grid.3x3.fill"
         case .touch:   return "hand.tap.fill"
+        case .tablet:  return "ipad.landscape"
         }
     }
 
@@ -144,8 +145,8 @@ struct KeyboardContainerView: View {
                     
                     HStack(spacing: 0) {
                         layoutContent
-                            .padding(.horizontal, 8)
-                            .padding(.bottom, 4)
+                            .padding(.horizontal, viewModel.isTabletModeEnabled ? 0 : 8)
+                            .padding(.bottom, viewModel.isTabletModeEnabled ? 1 : 4)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .offset(x: viewModel.isLightningActive ? CGFloat.random(in: -4...4) : 0,
                                    y: viewModel.isLightningActive ? CGFloat.random(in: -4...4) : 0)
@@ -177,6 +178,7 @@ struct KeyboardContainerView: View {
             // Dedicated touch-friendly resize grip in bottom-right corner
             if !viewModel.isTabletModeEnabled { TouchResizeHandle().padding(4) }
         }
+        .ignoresSafeArea()   // the hidden title bar would leave an empty strip on top
         // Apply the opacity the user set with the slider.
         .opacity(viewModel.opacity)
         // ── Swipe down → hide ──────────────────────────────────────────────
@@ -206,10 +208,10 @@ struct KeyboardContainerView: View {
     @ViewBuilder
     private var glassBackground: some View {
         if viewModel.theme == .neon {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(Color.black)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                         .stroke(
                             LinearGradient(colors: [.cyan, .purple, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 2
@@ -217,34 +219,34 @@ struct KeyboardContainerView: View {
                         .blur(radius: 4)
                 )
         } else if viewModel.theme == .fire {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(
                     LinearGradient(colors: [Color(red: 0.2, green: 0, blue: 0), Color(red: 0.4, green: 0.1, blue: 0)], startPoint: .top, endPoint: .bottom)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                         .stroke(
                             LinearGradient(colors: [.orange, .red, .yellow], startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 2
                         )
                 )
         } else if viewModel.theme == .thunder {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(
                     LinearGradient(colors: [Color(red: 0.05, green: 0.05, blue: 0.15), Color(red: 0.1, green: 0.1, blue: 0.25)], startPoint: .top, endPoint: .bottom)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                         .stroke(
                             LinearGradient(colors: [.blue.opacity(0.3), .purple.opacity(0.3), .blue.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 1
                         )
                 )
         } else {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(.ultraThinMaterial)
             // Subtle gradient shimmer on the border
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .strokeBorder(
                     LinearGradient(
                         colors: [.white.opacity(0.30), .white.opacity(0.07)],

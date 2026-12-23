@@ -82,7 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = KeyboardPanel()
         keyboardPanel = panel
         if panel.viewModel.isTabletModeEnabled { panel.hideDock() }
-        panel.present()
+        // In Tablet Mode it waits for a text field, but the permission message has to be seen.
+        if !panel.viewModel.isTabletModeEnabled || !AXIsProcessTrusted() { panel.present() }
 
         // Status-bar icon so the user can show / hide / quit.
         buildStatusBar()
@@ -105,7 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     }
 
-    func applicationWillTerminate(_ notification: Notification) { keyboardPanel?.prepareToQuit() }
+    func applicationWillTerminate(_ notification: Notification) {
+        accessibilityObserver?.prepareToQuit()
+        keyboardPanel?.prepareToQuit()
+    }
 
     // MARK: Accessibility Permission
 

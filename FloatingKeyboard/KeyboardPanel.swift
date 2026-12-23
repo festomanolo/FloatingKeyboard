@@ -231,13 +231,20 @@ final class KeyboardPanel: NSPanel {
     /// Counts shows, so a hide that is still sliding out can tell it has been overtaken.
     private var showCount = 0
     private var isHiding = false
+    private var restingFrame = NSRect.zero
+
+    /// Whether the keyboard is at this point of the screen, or was until it started sliding away.
+    func covers(_ point: NSPoint) -> Bool {
+        isVisible && (isHiding ? restingFrame : frame).contains(point)
+    }
 
     func show(animated: Bool = true) {
         guard !isVisible || isHiding else { return }
         showCount += 1
+        // Overtaking a hide: go back to where it was, not to wherever the slide had got to.
+        let targetFrame = isHiding && !viewModel.isTabletModeEnabled ? restingFrame : self.frame
         isHiding = false
         
-        let targetFrame = self.frame
         let screen = NSScreen.main ?? NSScreen.screens[0]
         let hiddenY = screen.frame.minY - targetFrame.height
         let hiddenFrame = NSRect(x: targetFrame.origin.x, y: hiddenY, width: targetFrame.width, height: targetFrame.height)
@@ -248,7 +255,7 @@ final class KeyboardPanel: NSPanel {
             orderFront(nil)
             
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.35
+                ctx.duration = 0.16
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 self.animator().setFrame(targetFrame, display: true)
                 self.animator().alphaValue = 1
@@ -265,13 +272,13 @@ final class KeyboardPanel: NSPanel {
         if animated {
             isHiding = true
             let shown = showCount
-            let restingFrame = frame
+            restingFrame = frame
             let screen = NSScreen.main ?? NSScreen.screens[0]
             let hiddenY = screen.frame.minY - frame.height
             let hiddenFrame = NSRect(x: frame.origin.x, y: hiddenY, width: frame.width, height: frame.height)
             
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.30
+                ctx.duration = 0.14
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
                 self.animator().setFrame(hiddenFrame, display: true)
                 self.animator().alphaValue = 0
@@ -280,7 +287,7 @@ final class KeyboardPanel: NSPanel {
                 self.isHiding = false
                 self.orderOut(nil)
                 self.alphaValue = 1
-                self.setFrame(restingFrame, display: false)     // so it comes back where it was
+                self.setFrame(self.restingFrame, display: false)     // so it comes back where it was
             })
         } else {
             orderOut(nil)
@@ -383,18 +390,19 @@ final class KeyboardPanel: NSPanel {
         let height = (full.height * TabletGeometry.heightShare(viewModel.activeSizePreset)).rounded()
         let target = NSRect(x: full.minX, y: full.minY, width: full.width, height: height)
 
+        // Accessibility measures from the top left of the primary screen.
+        let top = NSScreen.screens.first?.frame.maxY ?? full.maxY
+        let screenRect = CGRect(x: full.minX, y: top - full.maxY, width: full.width, height: full.height)
+        let menuBar = full.maxY - screen.visibleFrame.maxY
+        // First, so the windows move while the keyboard slides in, not after it.
+        tiler.tile(into: CGRect(x: full.minX, y: screenRect.minY + menuBar, width: full.width, height: full.height - menuBar - height),
+                   screen: screenRect)
+
         if floatingFrame == nil { floatingFrame = frame }
         minSize = NSSize(width: 760, height: 260)
         maxSize = full.size
         if frame != target { setFrame(target, display: true) }
         show()
-
-        // Accessibility measures from the top left of the primary screen.
-        let top = NSScreen.screens.first?.frame.maxY ?? full.maxY
-        let screenRect = CGRect(x: full.minX, y: top - full.maxY, width: full.width, height: full.height)
-        let menuBar = full.maxY - screen.visibleFrame.maxY
-        let area = CGRect(x: full.minX, y: screenRect.minY + menuBar, width: full.width, height: full.height - menuBar - height)
-        tiler.tile(into: area, screen: screenRect)
     }
 
     func tabletModeChanged() {

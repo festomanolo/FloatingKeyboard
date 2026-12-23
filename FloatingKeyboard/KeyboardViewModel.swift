@@ -18,7 +18,10 @@ enum KeyboardLayout: String, CaseIterable, Identifiable, Codable {
     case compact = "Compact"
     case numpad  = "Numpad"
     case touch   = "Touch"
+    case tablet  = "Tablet"
     var id: String { rawValue }
+    /// Made for fingers: no dead strips between keys, slide on space and ⌫, word predictions.
+    var isTouchFirst: Bool { self == .touch || self == .tablet }
 }
 
 enum WindowSizePreset: String, CaseIterable, Identifiable {
@@ -84,9 +87,9 @@ enum KeyboardTheme: String, CaseIterable, Identifiable {
     
     var keyForeground: Color {
         switch self {
-        case .glass, .dark: return .white
+        case .dark: return .white
         case .light: return .black
-        case .manolo: return .primary
+        case .glass, .manolo: return .primary   // glass is light or dark with the system
         case .neon: return Color(red: 0, green: 1, blue: 1) // Vibrant cyan
         case .fire: return Color(red: 1, green: 0.8, blue: 0) // Vibrant gold
         case .thunder: return Color(red: 0.9, green: 0.9, blue: 1) // Off-white/blue
@@ -95,7 +98,7 @@ enum KeyboardTheme: String, CaseIterable, Identifiable {
     
     var textShadow: Bool {
         switch self {
-        case .dark, .neon, .fire, .thunder, .glass: return true
+        case .dark, .neon, .fire, .thunder: return true
         default: return false
         }
     }
@@ -259,9 +262,9 @@ final class KeyboardViewModel {
 
     var extraRow: [ExtraKey] { activeProfile?.extraRow ?? [] }
 
-    /// Tablet Mode has its own layout: large keys unless the user picks another.
-    var tabletLayout: KeyboardLayout = .touch {
-        didSet { defaults.set(tabletLayout.rawValue, forKey: "tabletLayout") }
+    /// Tablet Mode has its own layout: the full Windows one unless the user picks another.
+    var tabletLayout: KeyboardLayout = .tablet {
+        didSet { defaults.set(tabletLayout.rawValue, forKey: "tabletModeLayout") }
     }
 
     func selectLayout(_ newLayout: KeyboardLayout) {
@@ -297,13 +300,13 @@ final class KeyboardViewModel {
 
     var showsSuggestionStrip: Bool {
         guard suggestionsEnabled, activeLayout != .numpad else { return false }
-        return activeLayout == .touch || suggestionsOnAllLayouts
+        return activeLayout.isTouchFirst || suggestionsOnAllLayouts
     }
     var visibleSuggestions: [String] { showsSuggestionStrip ? typing.suggestions : [] }
 
     /// Zero whenever a touch must mean exactly the key under it.
     var resizingStrength: Float {
-        guard activeLayout == .touch, touchLayer == .letters, activeProfile?.keyResizing != false,
+        guard activeLayout.isTouchFirst, touchLayer == .letters, activeProfile?.keyResizing != false,
               heldModifiers.subtracting([.shift]).isEmpty else { return 0 }
         return keyResizing.strength
     }
@@ -488,7 +491,7 @@ final class KeyboardViewModel {
         }
         
         isSplitEnabled = defaults.bool(forKey: UserDefaults.Keys.splitEnabled)
-        tabletLayout = defaults.string(forKey: "tabletLayout").flatMap(KeyboardLayout.init(rawValue:)) ?? .touch
+        tabletLayout = defaults.string(forKey: "tabletModeLayout").flatMap(KeyboardLayout.init(rawValue:)) ?? .tablet
         keyResizing = defaults.string(forKey: "keyResizing").flatMap(KeyResizing.init(rawValue:)) ?? .light
         suggestionsEnabled = defaults.object(forKey: "suggestionsEnabled") as? Bool ?? true
         suggestionsOnAllLayouts = defaults.bool(forKey: "suggestionsOnAllLayouts")

@@ -20,6 +20,7 @@ struct KeySpec: Identifiable {
         case text(String)           // types this exact text, whatever the keyboard language
         case shortcut(CGKeyCode, Set<ModifierKey>)  // e.g. ⌘D
         case touchLayer(TouchLayer) // Touch layout: letters / symbols
+        case hideKeyboard
         case gap                    // empty space that shapes a row
     }
 
@@ -184,7 +185,7 @@ let kNumpadRow5: [KeySpec] = [
 // MARK: – Touch layout (large keys, four rows)
 // ═══════════════════════════════════════════════════════════════════════════
 
-enum TouchLayer { case letters, symbols, moreSymbols }
+enum TouchLayer { case letters, symbols, moreSymbols, function }
 
 private func text(_ s: String, flex: CGFloat = 1) -> KeySpec {
     KeySpec(label: s, flex: flex, action: .text(s))
@@ -231,7 +232,55 @@ let kTouchMoreSymbols: [[KeySpec]] = [
     touchBottomRow("abc", .letters),
 ]
 
+// ═══════════════════════════════════════════════════════════════════════════
+// MARK: – Tablet layout (the full Windows touch keyboard)
+// ═══════════════════════════════════════════════════════════════════════════
+// Five rows, each exactly 15.5 keys wide, so every row reaches both edges of the screen and
+// ↑ sits right above ↓. ⌥ and ⌘ stand where Windows has its Windows and Alt keys.
+
+private let tabletBackspace = KeySpec(label: "", symbol: "delete.left", flex: 1.5, action: .fixed(51))
+
+private let tabletMiddle: [[KeySpec]] = [
+    [.init(label: "Tab", flex: 1.5, action: .fixed(48))]
+        + kRow2.filter(\.isCharacter)
+        + [.init(label: "Del", flex: 1, action: .fixed(117))],
+    [.init(label: "Caps", flex: 2, action: .capsLock)]
+        + kRow3.filter(\.isCharacter)
+        + [.init(label: "Enter", flex: 2.5, action: .fixed(36))],
+    [.init(label: "Shift", flex: 2.5, action: .shift)]
+        + kRow4.filter(\.isCharacter)
+        + [.init(label: "", symbol: "chevron.up", flex: 1, action: .fixed(126)),
+           .init(label: "Shift", flex: 2, action: .shift)],
+]
+
+private func tabletBottomRow(fnOpens target: TouchLayer) -> [KeySpec] {
+    [
+        .init(label: "Ctrl", flex: 1, action: .modifier(.control, 59)),
+        .init(label: "Fn", flex: 1, action: .touchLayer(target)),
+        .init(label: "⌥", flex: 1, action: .modifier(.option, 58)),
+        .init(label: "⌘", flex: 1, action: .modifier(.command, 55)),
+        .init(label: "", symbol: "face.smiling", flex: 1, action: .emojiPicker),
+        .init(label: "", flex: 4.5, action: .fixed(49)),
+        .init(label: "⌘", flex: 1, action: .modifier(.command, 55)),
+        .init(label: "⌥", flex: 1, action: .modifier(.option, 58)),
+        .init(label: "", symbol: "chevron.left", flex: 1, action: .fixed(123)),
+        .init(label: "", symbol: "chevron.down", flex: 1, action: .fixed(125)),
+        .init(label: "", symbol: "chevron.right", flex: 1, action: .fixed(124)),
+        .init(label: "", symbol: "keyboard.chevron.compact.down", flex: 1, action: .hideKeyboard),
+    ]
+}
+
+let kTabletLetters: [[KeySpec]] =
+    [[.init(label: "Esc", flex: 1, action: .fixed(53))] + kRow1.filter(\.isCharacter) + [tabletBackspace]]
+    + tabletMiddle + [tabletBottomRow(fnOpens: .function)]
+
+/// Fn turns the number row into F1–F12, as on Windows.
+let kTabletFunction: [[KeySpec]] =
+    [[.init(label: "Esc", flex: 1, action: .fixed(53)), kRow1[0]] + kRowF + [tabletBackspace]]
+    + tabletMiddle + [tabletBottomRow(fnOpens: .letters)]
+
 extension KeySpec {
+    var isCharacter: Bool { if case .character = action { return true }; return false }
     var isLetter: Bool {
         guard case .character = action, primary.count == 1, let c = primary.first else { return false }
         return c.isLetter
@@ -261,7 +310,7 @@ extension KeyGrid {
         var keys: [PlacedKey] = []
 
         if !request.extraRow.isEmpty {
-            let rowCount: CGFloat = request.layout == .touch ? 4 : 6
+            let rowCount: CGFloat = request.layout == .touch ? 4 : (request.layout == .tablet ? 5 : 6)
             let height = max(20, (area.height - Self.spacing * rowCount) / (rowCount + 1))
             let strip = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
             keys += Self.place(rows: [request.extraRow.map(\.spec)], in: strip)
@@ -284,12 +333,16 @@ extension KeyGrid {
         case .touch:
             let rows: [[KeySpec]]
             switch request.touchLayer {
-            case .letters:     rows = kTouchLetters
+            case .letters, .function: rows = kTouchLetters
             case .symbols:     rows = kTouchSymbols
             case .moreSymbols: rows = kTouchMoreSymbols
             }
             keys += request.isSplit ? Self.placeSplit(rows: rows, in: area) : Self.place(rows: rows, in: area)
+        case .tablet:
+            // Half a gap at the sides: with `reach`, a tap on the very edge of the screen still counts.
+            keys += Self.placeAligned(rows: request.touchLayer == .function ? kTabletFunction : kTabletLetters,
+                                      in: area.insetBy(dx: Self.spacing / 2, dy: 0))
         }
-        self.init(keys: keys, reach: request.layout == .touch ? Self.spacing / 2 : 0)
+        self.init(keys: keys, reach: request.layout.isTouchFirst ? Self.spacing / 2 : 0)
     }
 }
