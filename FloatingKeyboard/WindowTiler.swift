@@ -59,7 +59,7 @@ nonisolated final class WindowTiler: @unchecked Sendable {
                 // Skip apps whose windows all fit, or are where we last put them (some refuse to shrink fully).
                 let known = moved[pid] ?? []
                 return frames.contains { frame in
-                    frame.maxY > area.maxY + 1 && !known.contains { Self.isClose($0.tiled, frame) }
+                    frame.maxY > area.maxY + 1 && !known.contains { $0.isWhereWePutIt(frame) }
                 } || known.contains { $0.tiled.maxY < area.maxY - 1 && $0.original.maxY > area.maxY + 1 }
             }.map(\.key)) { Self.tile(pid: $0, known: $1, into: area, screen: screen) }
         }
