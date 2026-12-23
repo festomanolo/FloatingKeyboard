@@ -255,7 +255,7 @@ final class KeyboardPanel: NSPanel {
             orderFront(nil)
             
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.35
+                ctx.duration = 0.16
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 self.animator().setFrame(targetFrame, display: true)
                 self.animator().alphaValue = 1
@@ -272,13 +272,13 @@ final class KeyboardPanel: NSPanel {
         if animated {
             isHiding = true
             let shown = showCount
-            let restingFrame = frame
+            restingFrame = frame
             let screen = NSScreen.main ?? NSScreen.screens[0]
             let hiddenY = screen.frame.minY - frame.height
             let hiddenFrame = NSRect(x: frame.origin.x, y: hiddenY, width: frame.width, height: frame.height)
             
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.30
+                ctx.duration = 0.14
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
                 self.animator().setFrame(hiddenFrame, display: true)
                 self.animator().alphaValue = 0
