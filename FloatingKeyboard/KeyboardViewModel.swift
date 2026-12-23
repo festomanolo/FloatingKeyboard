@@ -300,13 +300,13 @@ final class KeyboardViewModel {
 
     var showsSuggestionStrip: Bool {
         guard suggestionsEnabled, activeLayout != .numpad else { return false }
-        return activeLayout == .touch || suggestionsOnAllLayouts
+        return activeLayout.isTouchFirst || suggestionsOnAllLayouts
     }
     var visibleSuggestions: [String] { showsSuggestionStrip ? typing.suggestions : [] }
 
     /// Zero whenever a touch must mean exactly the key under it.
     var resizingStrength: Float {
-        guard activeLayout == .touch, touchLayer == .letters, activeProfile?.keyResizing != false,
+        guard activeLayout.isTouchFirst, touchLayer == .letters, activeProfile?.keyResizing != false,
               heldModifiers.subtracting([.shift]).isEmpty else { return 0 }
         return keyResizing.strength
     }
@@ -491,7 +491,7 @@ final class KeyboardViewModel {
         }
         
         isSplitEnabled = defaults.bool(forKey: UserDefaults.Keys.splitEnabled)
-        tabletLayout = defaults.string(forKey: "tabletLayout").flatMap(KeyboardLayout.init(rawValue:)) ?? .touch
+        tabletLayout = defaults.string(forKey: "tabletModeLayout").flatMap(KeyboardLayout.init(rawValue:)) ?? .tablet
         keyResizing = defaults.string(forKey: "keyResizing").flatMap(KeyResizing.init(rawValue:)) ?? .light
         suggestionsEnabled = defaults.object(forKey: "suggestionsEnabled") as? Bool ?? true
         suggestionsOnAllLayouts = defaults.bool(forKey: "suggestionsOnAllLayouts")
