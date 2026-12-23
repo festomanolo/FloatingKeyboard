@@ -279,6 +279,11 @@ final class KeyboardPanel: NSPanel {
     }
 
     func hide(animated: Bool = true) {
+        if isSetAside {         // already off the screen: just don't come back
+            isSetAside = false
+            tiler.restore()
+            return
+        }
         guard isVisible, !isHiding else { return }
         tiler.restore()
         
