@@ -129,6 +129,7 @@ final class KeyboardPanel: NSPanel {
         let visible = occlusionState.contains(.visible)
         guard viewModel.isPanelVisible != visible else { return }
         viewModel.isPanelVisible = visible
+        updateTapCatcher()
         if !visible {
             viewModel.surface.pressCancelled()
             viewModel.surface.stopRipples()
