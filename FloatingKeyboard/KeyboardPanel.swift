@@ -251,6 +251,7 @@ final class KeyboardPanel: NSPanel {
     func show(animated: Bool = true) {
         guard !isVisible || isHiding else { return }
         showCount += 1
+        isSetAside = false
         // Overtaking a hide: go back to where it was, not to wherever the slide had got to.
         let targetFrame = isHiding && !viewModel.isTabletModeEnabled ? restingFrame : self.frame
         isHiding = false
