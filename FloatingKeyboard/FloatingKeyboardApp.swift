@@ -89,6 +89,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Status-bar icon so the user can show / hide / quit.
         buildStatusBar()
 
+        // "kill" and logout quit properly too: the windows and the Dock have to be put back.
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { NSApp.terminate(nil) }
+        source.resume()
+        quitSignal = source
+
         // Watch for text-field focus changes to auto-show/hide.
         let obs = AccessibilityObserver(panel: panel)
         accessibilityObserver = obs
