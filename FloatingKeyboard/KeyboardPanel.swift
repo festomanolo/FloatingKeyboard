@@ -289,6 +289,7 @@ final class KeyboardPanel: NSPanel {
         
         if animated {
             isHiding = true
+            updateTapCatcher()
             let shown = showCount
             restingFrame = frame
             let screen = NSScreen.main ?? NSScreen.screens[0]
