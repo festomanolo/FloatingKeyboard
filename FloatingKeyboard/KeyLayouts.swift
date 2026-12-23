@@ -326,7 +326,7 @@ extension KeyGrid {
             let rowCount: CGFloat = request.layout == .touch ? 4 : (request.layout == .tablet ? 5 : 6)
             let height = max(20, (area.height - Self.spacing * rowCount) / (rowCount + 1))
             let strip = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
-            keys += Self.place(rows: [request.extraRow.map(\.spec)], in: strip)
+            keys += Self.place(rows: [extra], in: strip)
             area.origin.y += height + Self.spacing
             area.size.height -= height + Self.spacing
         }
