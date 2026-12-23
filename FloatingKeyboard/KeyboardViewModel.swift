@@ -18,7 +18,10 @@ enum KeyboardLayout: String, CaseIterable, Identifiable, Codable {
     case compact = "Compact"
     case numpad  = "Numpad"
     case touch   = "Touch"
+    case tablet  = "Tablet"
     var id: String { rawValue }
+    /// Made for fingers: no dead strips between keys, slide on space and ⌫, word predictions.
+    var isTouchFirst: Bool { self == .touch || self == .tablet }
 }
 
 enum WindowSizePreset: String, CaseIterable, Identifiable {
@@ -84,7 +87,7 @@ enum KeyboardTheme: String, CaseIterable, Identifiable {
     
     var keyForeground: Color {
         switch self {
-        case .glass, .dark: return .white
+        case .dark: return .white
         case .light: return .black
         case .manolo: return .primary
         case .neon: return Color(red: 0, green: 1, blue: 1) // Vibrant cyan
