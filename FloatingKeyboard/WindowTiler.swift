@@ -52,29 +52,14 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     /// Cheap when there is nothing to do, so it can be called for every text field.
     func tile(into area: CGRect, screen: CGRect) {
         queue.async { [self] in
-            for pid in Self.visiblePIDs(on: screen) {
-                let app = AXUIElementCreateApplication(pid)
-                AXUIElementSetMessagingTimeout(app, 0.5)
-                guard let windows = Self.value(app, kAXWindowsAttribute) as? [AXUIElement] else { continue }
-                for window in windows { tile(window, into: area, screen: screen) }
-            }
+            update(Self.coveredApps(on: screen).filter { pid, frames in
+                // Skip apps whose windows all fit, or are where we last put them (some refuse to shrink fully).
+                let known = moved[pid] ?? []
+                return frames.contains { frame in
+                    frame.maxY > area.maxY + 1 && !known.contains { Self.isClose($0.tiled, frame) }
+                } || known.contains { $0.tiled.maxY < area.maxY - 1 && $0.original.maxY > area.maxY + 1 }
+            }.map(\.key)) { Self.tile(pid: $0, known: $1, into: area, screen: screen) }
         }
-    }
-
-    private func tile(_ window: AXUIElement, into area: CGRect, screen: CGRect) {
-        AXUIElementSetMessagingTimeout(window, 0.5)
-        guard Self.value(window, kAXMinimizedAttribute) as? Bool != true,
-              Self.value(window, "AXFullScreen") as? Bool != true,
-              let now = Self.frame(window), screen.contains(CGPoint(x: now.midX, y: now.midY)) else { return }
-        let index = moved.firstIndex { CFEqual($0.window, window) }
-        // After a size change, start again from where the window was at first.
-        let source = index.map { moved[$0].original } ?? now
-        let isStandard = Self.value(window, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
-        guard let target = TabletGeometry.fit(source, in: area, resizable: isStandard && Self.isResizable(window)), target != now else { return }
-        Self.setFrame(target, of: window)
-        // Apps may round the size (Terminal keeps whole rows), so remember what it really became.
-        let tiled = Self.frame(window) ?? target
-        if let index { moved[index].tiled = tiled } else { moved.append(Moved(window: window, original: now, tiled: tiled)) }
     }
 
     func restore() { queue.async { self.restoreNow() } }
@@ -82,10 +67,13 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     func restoreAndWait() { queue.sync { restoreNow() } }
 
     private func restoreNow() {
-        for item in moved {
-            // Moved or resized by the user since: it is where they want it.
-            guard let now = Self.frame(item.window), Self.isClose(now, item.tiled) else { continue }
-            Self.setFrame(item.original, of: item.window)
+        update(Array(moved.keys)) { _, windows in
+            for item in windows {
+                // Moved or resized by the user since: it is where they want it.
+                guard let now = Self.frame(item.window), Self.isClose(now, item.tiled) else { continue }
+                Self.move(item.window, from: now, to: item.original)
+            }
+            return []
         }
         moved = []
     }
