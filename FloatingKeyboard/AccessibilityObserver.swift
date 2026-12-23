@@ -296,7 +296,7 @@ final class AccessibilityObserver {
 
     private func tapped() {
         // The hide button must not count as a tap on whatever lies behind it.
-        guard panel?.covers(NSEvent.mouseLocation) != true else { return }
+        guard !isMissionControlOpen, panel?.covers(NSEvent.mouseLocation) != true else { return }
         tapTask?.cancel()
         isShownByTap = false
         guard panel?.viewModel.isAutoShowEnabled == true, AXIsProcessTrusted(), let point = CGEvent(source: nil)?.location else { return }
