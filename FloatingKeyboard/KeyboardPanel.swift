@@ -139,6 +139,7 @@ final class KeyboardPanel: NSPanel {
     @objc private func positionLockChangedNotification(_ notification: Notification) {
         if let locked = notification.object as? Bool {
             self.isMovableByWindowBackground = !locked
+            updateTapCatcher()
         }
     }
 
