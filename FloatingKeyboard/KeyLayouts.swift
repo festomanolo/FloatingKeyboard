@@ -280,6 +280,17 @@ let kTabletFunction: [[KeySpec]] =
     + tabletMiddle + [tabletBottomRow(fnOpens: .letters)]
 
 extension KeySpec {
+    var isOnTabletLayout: Bool {
+        kTabletLetters.joined().contains { key in
+            switch (action, key.action) {
+            case (.fixed(let a), .fixed(let b)), (.character(let a), .character(let b)): return a == b
+            case (.modifier(let a, _), .modifier(let b, _)): return a == b
+            case (.text(let text), .character): return key.primary == text || key.secondary == text
+            default: return false
+            }
+        }
+    }
+
     var isCharacter: Bool { if case .character = action { return true }; return false }
     var isLetter: Bool {
         guard case .character = action, primary.count == 1, let c = primary.first else { return false }
