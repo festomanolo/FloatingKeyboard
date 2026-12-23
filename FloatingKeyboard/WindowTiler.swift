@@ -42,6 +42,7 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     private struct Moved {
         let window: AXUIElement
         let original: CGRect
+        var target: CGRect
         var tiled: CGRect
     }
 
