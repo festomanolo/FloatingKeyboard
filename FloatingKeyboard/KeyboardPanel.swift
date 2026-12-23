@@ -305,6 +305,7 @@ final class KeyboardPanel: NSPanel {
                 guard self.showCount == shown else { return }   // shown again meanwhile
                 self.isHiding = false
                 self.orderOut(nil)
+                self.updateTapCatcher()
                 self.alphaValue = 1
                 self.setFrame(self.restingFrame, display: false)     // so it comes back where it was
             })
