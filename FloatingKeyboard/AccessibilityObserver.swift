@@ -65,7 +65,8 @@ final class AccessibilityObserver {
         panel?.viewModel.frontmostAppChanged(to: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         // An app that has stopped responding must not freeze the keyboard with it.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
-        observeFrontmostApp()
+        startTapMonitor()
+        checkFocus()
     }
 
     // MARK: – Notifications
@@ -82,7 +83,7 @@ final class AccessibilityObserver {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
                 self?.panel?.viewModel.frontmostAppChanged(to: app?.bundleIdentifier)
-                self?.observeFrontmostApp()
+                self?.isShownByTap = false
                 self?.checkFocus()
             }
         }
@@ -166,6 +167,7 @@ final class AccessibilityObserver {
     /// only when the focus state actually changes.
     func checkFocus() {
         observeFrontmostApp()
+        openUpFrontmostApp()
         guard AXIsProcessTrusted() else {
             return
         }
