@@ -422,7 +422,14 @@ final class KeyboardPanel: NSPanel {
             return false
         }
         
-        let targetLevel = imeVisible ? NSWindow.Level(NSWindow.Level.floating.rawValue - 1) : .floating
+        // Spotlight's results hang down over the keys, so go just above it while it is open.
+        let spotlightLevel = windowList.first { window in
+            guard window[kCGWindowOwnerName as String] as? String == "Spotlight", let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { return false }
+            return frame.width > 200
+        }?[kCGWindowLayer as String] as? Int
+        let targetLevel = imeVisible ? NSWindow.Level(NSWindow.Level.floating.rawValue - 1)
+            : spotlightLevel.map { NSWindow.Level($0 + 1) } ?? .floating
         if self.level != targetLevel {
             self.level = targetLevel
         }
