@@ -477,6 +477,7 @@ final class KeyboardPanel: NSPanel {
     }
 
     func tabletModeChanged() {
+        defer { updateTapCatcher() }
         if viewModel.isTabletModeEnabled {
             hideDock()
         } else {
