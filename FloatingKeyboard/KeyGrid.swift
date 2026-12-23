@@ -42,6 +42,23 @@ struct KeyGrid {
         return placed
     }
 
+    /// Like `place`, but on one shared grid: a key two units wide covers exactly two keys and the
+    /// gap between them, so columns line up from row to row.
+    static func placeAligned(rows: [[KeySpec]], in rect: CGRect) -> [PlacedKey] {
+        let units = rows.map { $0.reduce(0) { $0 + $1.flex } }.max() ?? 0
+        guard units > 0, rect.width > 0, rect.height > 0 else { return [] }
+        let column = (rect.width + spacing) / units
+        let line = (rect.height + spacing) / CGFloat(rows.count)
+        return rows.enumerated().flatMap { index, row in
+            var x = rect.minX
+            return row.map { spec in
+                defer { x += column * spec.flex }
+                return PlacedKey(id: spec.id, spec: spec, rect: CGRect(x: x, y: rect.minY + CGFloat(index) * line,
+                                                                       width: column * spec.flex - spacing, height: max(20, line - spacing)))
+            }
+        }
+    }
+
     /// Two halves at the screen edges for two thumbs. The space bar is given to both.
     static func placeSplit(rows: [[KeySpec]], in rect: CGRect) -> [PlacedKey] {
         var left: [[KeySpec]] = [], right: [[KeySpec]] = []
