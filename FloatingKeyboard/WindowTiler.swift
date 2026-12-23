@@ -142,7 +142,7 @@ nonisolated final class WindowTiler: @unchecked Sendable {
         #endif
         var apps: [pid_t: [CGRect]] = [:]
         for info in list {
-            guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
+            guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own, only?.contains(pid) != false,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
                   rect.intersects(screen) else { continue }
             apps[pid, default: []].append(rect)
