@@ -499,7 +499,7 @@ struct KeyCapView: View {
                 } else {
                     let text = viewModel.label(for: spec)
                     Text(text)
-                        .font(.system(size: fontSize, weight: text.count == 1 ? .regular : .semibold, design: .rounded))
+                        .font(.system(size: isWord(text) ? fontSize * 0.7 : fontSize, weight: text.count == 1 ? .regular : .semibold, design: .rounded))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(foreground)
@@ -515,6 +515,9 @@ struct KeyCapView: View {
         }
     }
 
+    /// "Shift" and friends are smaller than letters on the Tablet layout, as on Windows.
+    private func isWord(_ text: String) -> Bool { text.count > 1 && viewModel.activeLayout == .tablet }
+
     private var showsBothLabels: Bool {
         if case .character = spec.action { return !spec.isLetter && spec.primary != spec.secondary }
         return false
@@ -524,6 +527,7 @@ struct KeyCapView: View {
         switch spec.action {
         case .shift:                    return viewModel.heldModifiers.contains(.shift)
         case .capsLock:                 return viewModel.isCapsLockActive
+        case .touchLayer(.letters):     return viewModel.activeLayout == .tablet   // Fn is on
         case .modifier(let modifier, _): return viewModel.heldModifiers.contains(modifier)
         default:                        return false
         }
