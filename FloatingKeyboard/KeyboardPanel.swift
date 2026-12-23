@@ -231,13 +231,20 @@ final class KeyboardPanel: NSPanel {
     /// Counts shows, so a hide that is still sliding out can tell it has been overtaken.
     private var showCount = 0
     private var isHiding = false
+    private var restingFrame = NSRect.zero
+
+    /// Whether the keyboard is at this point of the screen, or was until it started sliding away.
+    func covers(_ point: NSPoint) -> Bool {
+        isVisible && (isHiding ? restingFrame : frame).contains(point)
+    }
 
     func show(animated: Bool = true) {
         guard !isVisible || isHiding else { return }
         showCount += 1
+        // Overtaking a hide: go back to where it was, not to wherever the slide had got to.
+        let targetFrame = isHiding && !viewModel.isTabletModeEnabled ? restingFrame : self.frame
         isHiding = false
         
-        let targetFrame = self.frame
         let screen = NSScreen.main ?? NSScreen.screens[0]
         let hiddenY = screen.frame.minY - targetFrame.height
         let hiddenFrame = NSRect(x: targetFrame.origin.x, y: hiddenY, width: targetFrame.width, height: targetFrame.height)
