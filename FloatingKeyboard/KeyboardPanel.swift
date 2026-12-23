@@ -264,6 +264,7 @@ final class KeyboardPanel: NSPanel {
             self.setFrame(hiddenFrame, display: true)
             alphaValue = 0
             orderFront(nil)
+            updateTapCatcher()
             
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.16
