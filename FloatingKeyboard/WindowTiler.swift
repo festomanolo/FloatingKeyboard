@@ -73,7 +73,7 @@ nonisolated final class WindowTiler: @unchecked Sendable {
         update(Array(moved.keys)) { _, windows in
             for item in windows {
                 // Moved or resized by the user since: it is where they want it.
-                guard let now = Self.frame(item.window), Self.isClose(now, item.tiled) else { continue }
+                guard let now = Self.frame(item.window), item.isWhereWePutIt(now) else { continue }
                 Self.move(item.window, from: now, to: item.original)
             }
             return []
