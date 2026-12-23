@@ -227,7 +227,8 @@ final class KeyboardPanel: NSPanel {
         let container = NSView(frame: contentView?.bounds ?? .zero)
         host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
-        contentView = host
+        container.addSubview(host)
+        contentView = container
     }
 
     // MARK: – Show / Hide with animation
