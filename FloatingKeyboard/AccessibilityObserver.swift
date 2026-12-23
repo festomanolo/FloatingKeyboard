@@ -387,6 +387,15 @@ final class AccessibilityObserver {
     }
 }
 
+private nonisolated let missionControlClosed = "AXExposeExit"
+
+private let missionControlCallback: AXObserverCallback = { _, _, notification, refcon in
+    guard let refcon else { return }
+    let isOpen = notification as String != missionControlClosed
+    let observer = Unmanaged<AccessibilityObserver>.fromOpaque(refcon).takeUnretainedValue()
+    MainActor.assumeIsolated { observer.missionControl(isOpen: isOpen) }    // delivered on the main run loop
+}
+
 private let axObserverCallback: AXObserverCallback = { observer, element, notification, refcon in
     guard let refcon = refcon else { return }
     let observerSelf = Unmanaged<AccessibilityObserver>.fromOpaque(refcon).takeUnretainedValue()
