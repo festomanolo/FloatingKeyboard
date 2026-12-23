@@ -113,7 +113,12 @@ nonisolated final class WindowTiler: @unchecked Sendable {
             guard let target = TabletGeometry.fit(source, in: area, resizable: canResize), !isClose(target, now) else { continue }
             // Apps may round the size (Terminal keeps whole rows), so remember what it really became.
             let tiled = move(window, from: now, to: target)
-            if let index { known[index].tiled = tiled } else { known.append(Moved(window: window, original: now, tiled: tiled)) }
+            if let index {
+                known[index].target = target
+                known[index].tiled = tiled
+            } else {
+                known.append(Moved(window: window, original: now, target: target, tiled: tiled))
+            }
         }
         return known
     }
