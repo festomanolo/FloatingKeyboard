@@ -771,6 +771,36 @@ struct TabletTests {
         }
     }
 
+    @Test("The real window fills the bottom of the screen, and stays that way", arguments: ["com.apple.Terminal", "com.google.Chrome"])
+    func realWindow(app: String) async throws {
+        let panel = KeyboardPanel()
+        let vm = panel.viewModel
+        let before = (vm.isTabletModeEnabled, vm.isAutoShowEnabled)
+        defer {
+            panel.orderOut(nil)
+            (vm.isTabletModeEnabled, vm.isAutoShowEnabled) = before
+        }
+        vm.isTabletModeEnabled = true
+        vm.frontmostAppChanged(to: app)
+        let screen = try #require(NSScreen.main).frame
+        let expected = NSRect(x: screen.minX, y: screen.minY, width: screen.width,
+                              height: (screen.height * TabletGeometry.heightShare(vm.activeSizePreset)).rounded())
+        for round in 1...2 {
+            panel.present()
+            for _ in 0..<8 {        // later layout passes must not resize it either
+                try await Task.sleep(for: .milliseconds(150))
+                panel.contentView?.needsLayout = true
+            }
+            #expect(panel.frame == expected, "round \(round)")
+            #expect(!(panel.contentView is NSHostingView<KeyboardContainerView>), "SwiftUI must not control the window's size")
+            let keys = vm.surface.grid.keys
+            #expect(Set(keys.map(\.rect.minY)).count == 5, "Terminal's extra row repeats keys that are already there")
+            #expect(keys.allSatisfy { $0.rect.height > 50 }, "round \(round): \(keys.map(\.rect.height).min() ?? 0)")
+            panel.hide()
+            try await Task.sleep(for: .milliseconds(400))
+        }
+    }
+
     @Test("Fn swaps the number row for F1–F12 and back")
     func functionKeys() {
         let f = Fixture()
