@@ -36,7 +36,8 @@ nonisolated enum TabletGeometry {
     }
 }
 
-/// Talks to other apps' windows on its own queue, so a slow app never stalls the keyboard.
+/// Talks to other apps' windows off the main thread, so a slow app never stalls the keyboard,
+/// and to all apps at once, so a slow app never holds up the others.
 nonisolated final class WindowTiler: @unchecked Sendable {
     private struct Moved {
         let window: AXUIElement
@@ -44,10 +45,11 @@ nonisolated final class WindowTiler: @unchecked Sendable {
         var tiled: CGRect
     }
 
-    private let queue = DispatchQueue(label: "manolo.FloatingKeyboard.tiler", qos: .userInitiated)
-    private var moved: [Moved] = []      // only touched on `queue`
+    private let queue = DispatchQueue(label: "manolo.FloatingKeyboard.tiler", qos: .userInteractive)
+    private var moved: [pid_t: [Moved]] = [:]      // only touched on `queue`
 
     /// Fits every on-screen window that reaches below `area` into it.
+    /// Cheap when there is nothing to do, so it can be called for every text field.
     func tile(into area: CGRect, screen: CGRect) {
         queue.async { [self] in
             for pid in Self.visiblePIDs(on: screen) {
