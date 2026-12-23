@@ -68,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Hosting unit tests: no panel, no permission prompt, no event taps.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         AppDelegate.shared = self
 
         // Utility / background app – no Dock icon, no menu bar.
@@ -79,7 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Build the floating glass panel.
         let panel = KeyboardPanel()
         keyboardPanel = panel
-        panel.show()
+        if panel.viewModel.isTabletModeEnabled { panel.hideDock() }
+        panel.present()
 
         // Status-bar icon so the user can show / hide / quit.
         buildStatusBar()
@@ -100,14 +103,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             KeyboardSuppressor.shared.setEnabled(panel.viewModel.isInternalKeyboardDisabled)
         }
 
-        print("DEBUG: FloatingKeyboardApp started and services initialized")
     }
+
+    func applicationWillTerminate(_ notification: Notification) { keyboardPanel?.prepareToQuit() }
 
     // MARK: Accessibility Permission
 
     private func requestAccessibilityPermission() {
-        let trusted = AXIsProcessTrusted()
-        print("DEBUG: AXIsProcessTrusted initially = \(trusted)")
         let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         let opts = [promptKey: true] as CFDictionary
         AXIsProcessTrustedWithOptions(opts)
@@ -133,6 +135,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.menu = menu
     }
 
-    @objc private func showKeyboard() { keyboardPanel?.show() }
+    @objc private func showKeyboard() { keyboardPanel?.present() }
     @objc private func hideKeyboard() { keyboardPanel?.hide() }
 }

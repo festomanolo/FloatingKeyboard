@@ -39,6 +39,8 @@ final class KeyboardPanel: NSPanel {
         NotificationCenter.default.addObserver(self, selector: #selector(presetChangedNotification(_:)), name: NSNotification.Name("WindowSizePresetChanged"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(positionLockChangedNotification(_:)), name: NSNotification.Name("KeyboardPositionLockChanged"), object: nil)
         
+        NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged(_:)), name: NSWindow.didChangeOcclusionStateNotification, object: self)
+        
         DispatchQueue.main.async { [weak self] in
             self?.validatePosition()
             self?.updateSensibleSizeLimits()
@@ -99,6 +101,7 @@ final class KeyboardPanel: NSPanel {
     }
 
     func updateSensibleSizeLimits() {
+        guard !viewModel.isTabletModeEnabled else { return }   // sized by showForTabletMode
         let sf = currentScreen.visibleFrame
         // Keyboard height clamped to max 42% of screen height so typed content is ALWAYS visible
         let maxAllowedHeight = min(420, sf.height * 0.42)
@@ -114,7 +117,18 @@ final class KeyboardPanel: NSPanel {
 
     @objc private func presetChangedNotification(_ notification: Notification) {
         if let preset = notification.object as? WindowSizePreset {
-            applySizePreset(preset)
+            if viewModel.isTabletModeEnabled { showForTabletMode() } else { applySizePreset(preset) }
+        }
+    }
+
+    /// Hidden or fully covered: stop every theme animation.
+    @objc private func occlusionChanged(_ notification: Notification) {
+        let visible = occlusionState.contains(.visible)
+        guard viewModel.isPanelVisible != visible else { return }
+        viewModel.isPanelVisible = visible
+        if !visible {
+            viewModel.surface.pressCancelled()
+            viewModel.surface.stopRipples()
         }
     }
 
@@ -214,8 +228,14 @@ final class KeyboardPanel: NSPanel {
 
     // MARK: – Show / Hide with animation
 
+    /// Counts shows, so a hide that is still sliding out can tell it has been overtaken.
+    private var showCount = 0
+    private var isHiding = false
+
     func show(animated: Bool = true) {
-        guard !isVisible else { return }
+        guard !isVisible || isHiding else { return }
+        showCount += 1
+        isHiding = false
         
         let targetFrame = self.frame
         let screen = NSScreen.main ?? NSScreen.screens[0]
@@ -239,9 +259,13 @@ final class KeyboardPanel: NSPanel {
     }
 
     func hide(animated: Bool = true) {
-        guard isVisible else { return }
+        guard isVisible, !isHiding else { return }
+        tiler.restore()
         
         if animated {
+            isHiding = true
+            let shown = showCount
+            let restingFrame = frame
             let screen = NSScreen.main ?? NSScreen.screens[0]
             let hiddenY = screen.frame.minY - frame.height
             let hiddenFrame = NSRect(x: frame.origin.x, y: hiddenY, width: frame.width, height: frame.height)
@@ -252,12 +276,11 @@ final class KeyboardPanel: NSPanel {
                 self.animator().setFrame(hiddenFrame, display: true)
                 self.animator().alphaValue = 0
             }, completionHandler: {
+                guard self.showCount == shown else { return }   // shown again meanwhile
+                self.isHiding = false
                 self.orderOut(nil)
-                self.alphaValue = 1  // reset
-                // Restore frame so it's not "trapped" below screen for next show calculation if not animated
-                let restoredY = screen.visibleFrame.minY + 20
-                let restoredFrame = NSRect(x: self.frame.origin.x, y: restoredY, width: self.frame.width, height: self.frame.height)
-                self.setFrame(restoredFrame, display: true)
+                self.alphaValue = 1
+                self.setFrame(restingFrame, display: false)     // so it comes back where it was
             })
         } else {
             orderOut(nil)
@@ -286,7 +309,7 @@ final class KeyboardPanel: NSPanel {
     // MARK: – Multi-monitor position validation
 
     @objc private func screenConfigurationChanged(_ notification: Notification) {
-        validatePosition()
+        if viewModel.isTabletModeEnabled, isVisible { showForTabletMode() } else { validatePosition() }
     }
 
     private func validatePosition() {
@@ -342,139 +365,70 @@ final class KeyboardPanel: NSPanel {
         }
     }
 
-    // MARK: – Tablet Mode Window Management
+    // MARK: – Tablet Mode
 
-    // MARK: – Tablet Mode Window Management
+    private let tiler = WindowTiler()
+    private var floatingFrame: NSRect?
+    private static let dockStateKey = "dockAutoHideBeforeTabletMode"
 
-    private var previouslyResizedWindow: AXUIElement?
-    private var originalWindowFrame: CGRect?
-    private var originalDockAutoHideState: Bool?
+    /// Shows the keyboard the way the current mode wants it.
+    func present() {
+        if viewModel.isTabletModeEnabled { showForTabletMode() } else { show() }
+    }
 
-    private func setDockAutoHide(_ hide: Bool) {
-        let script = """
-        tell application "System Events"
-            tell dock preferences to set autohide to \(hide)
-        end tell
-        """
-        var error: NSDictionary?
-        if let appleScript = NSAppleScript(source: script) {
-            appleScript.executeAndReturnError(&error)
-            if let err = error {
-                print("[KeyboardPanel] Error setting dock autohide: \(err)")
-            }
+    /// Full width, nearly half the screen, with the windows fitted above it.
+    func showForTabletMode() {
+        let screen = isVisible ? currentScreen : (NSScreen.main ?? currentScreen)
+        let full = screen.frame
+        let height = (full.height * TabletGeometry.heightShare(viewModel.activeSizePreset)).rounded()
+        let target = NSRect(x: full.minX, y: full.minY, width: full.width, height: height)
+
+        if floatingFrame == nil { floatingFrame = frame }
+        minSize = NSSize(width: 760, height: 260)
+        maxSize = full.size
+        if frame != target { setFrame(target, display: true) }
+        show()
+
+        // Accessibility measures from the top left of the primary screen.
+        let top = NSScreen.screens.first?.frame.maxY ?? full.maxY
+        let screenRect = CGRect(x: full.minX, y: top - full.maxY, width: full.width, height: full.height)
+        let menuBar = full.maxY - screen.visibleFrame.maxY
+        let area = CGRect(x: full.minX, y: screenRect.minY + menuBar, width: full.width, height: full.height - menuBar - height)
+        tiler.tile(into: area, screen: screenRect)
+    }
+
+    func tabletModeChanged() {
+        if viewModel.isTabletModeEnabled {
+            hideDock()
+        } else {
+            tiler.restore()
+            restoreDock()
+            updateSensibleSizeLimits()
+            if let floatingFrame { setFrame(floatingFrame, display: true) }
+            floatingFrame = nil
         }
     }
 
-    private func readDockAutoHide() -> Bool {
-        let script = """
-        tell application "System Events"
-            get autohide of dock preferences
-        end tell
-        """
-        var error: NSDictionary?
-        if let appleScript = NSAppleScript(source: script) {
-            let resultDescriptor = appleScript.executeAndReturnError(&error)
-            return resultDescriptor.booleanValue
+    /// The Dock would sit on top of the keyboard. Its own setting is saved on disk, so it
+    /// comes back even if the app is closed while Tablet Mode is on.
+    func hideDock() {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.dockStateKey) == nil {
+            guard let state = viewModel.runAppleScript("tell application \"System Events\" to get (autohide of dock preferences) as text") else { return }
+            defaults.set(state == "true", forKey: Self.dockStateKey)
         }
-        return false
+        viewModel.setSystemDockAutoHide(true)
     }
 
-    func showForTabletMode(focusedElement: AXUIElement?) {
-        // Save current dock state if not already saved
-        if originalDockAutoHideState == nil {
-            originalDockAutoHideState = readDockAutoHide()
-        }
-        
-        // Hide the dock for tablet mode
-        setDockAutoHide(true)
-        
-        let screen = NSScreen.main ?? NSScreen.screens[0]
-        let sf = screen.frame // use full frame since dock is hidden
-        let kbHeight: CGFloat = 350
-        
-        // Pin keyboard to the very bottom
-        self.setFrame(NSRect(x: sf.minX, y: sf.minY, width: sf.width, height: kbHeight), display: true, animate: true)
-
-        guard let element = focusedElement else {
-            self.show()
-            return
-        }
-        
-        var windowRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &windowRef)
-        
-        if let windowRaw = windowRef, CFGetTypeID(windowRaw) == AXUIElementGetTypeID() {
-            // swiftlint:disable:next force_cast
-            let window = windowRaw as! AXUIElement
-            
-            if previouslyResizedWindow == nil || !CFEqual(previouslyResizedWindow, window) {
-                restorePreviousWindowIfNeeded()
-                
-                var posRef: CFTypeRef?
-                var sizeRef: CFTypeRef?
-                AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &posRef)
-                AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeRef)
-                
-                if let posValue = posRef as! AXValue?, let sizeValue = sizeRef as! AXValue? {
-                    var point = CGPoint.zero
-                    var size = CGSize.zero
-                    AXValueGetValue(posValue, .cgPoint, &point)
-                    AXValueGetValue(sizeValue, .cgSize, &size)
-                    self.originalWindowFrame = CGRect(origin: point, size: size)
-                    self.previouslyResizedWindow = window
-                    
-                    // On macOS, AXPosition is (0,0) at top-left.
-                    // If we move the windowUP so it rests exactly on top of the keyboard:
-                    // new height should be screen height - kbHeight
-                    let newHeight = sf.height - kbHeight
-                    
-                    // We only want to resize it if it's currently taller than the available space,
-                    // or if it's positioned so low that it intersects the keyboard.
-                    // But standard behavior for tablet mode is to maximize the app in the space above.
-                    var newSize = CGSize(width: size.width, height: min(size.height, newHeight))
-                    
-                    // Adjust Y position. In AX coordinates, Y = 0 is top.
-                    // We want the bottom of the window to be at (Y + Height) = sf.height - kbHeight
-                    var newPoint = point
-                    let currentBottom = point.y + size.height
-                    let availableBottom = sf.height - kbHeight
-                    
-                    if currentBottom > availableBottom {
-                        // Push it up
-                        newPoint.y = max(0, availableBottom - newSize.height)
-                    }
-                    
-                    if let newSizeValue = AXValueCreate(.cgSize, &newSize) {
-                        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, newSizeValue)
-                    }
-                    if let newPosValue = AXValueCreate(.cgPoint, &newPoint) {
-                        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, newPosValue)
-                    }
-                }
-            }
-        }
-        
-        self.show()
+    private func restoreDock() {
+        guard let wasHidden = UserDefaults.standard.object(forKey: Self.dockStateKey) as? Bool else { return }
+        viewModel.setSystemDockAutoHide(wasHidden)
+        UserDefaults.standard.removeObject(forKey: Self.dockStateKey)
     }
 
-    func restorePreviousWindowIfNeeded() {
-        if let origDockState = originalDockAutoHideState {
-            setDockAutoHide(origDockState)
-            originalDockAutoHideState = nil
-        }
-        
-        guard let window = previouslyResizedWindow, let frame = originalWindowFrame else { return }
-        var size = frame.size
-        var point = frame.origin
-        
-        if let sizeValue = AXValueCreate(.cgSize, &size) {
-            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
-        }
-        if let posValue = AXValueCreate(.cgPoint, &point) {
-            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, posValue)
-        }
-        
-        previouslyResizedWindow = nil
-        originalWindowFrame = nil
+    func prepareToQuit() {
+        tiler.restoreAndWait()
+        restoreDock()
+        if let floatingFrame { setFrame(floatingFrame, display: false) }
     }
 }
