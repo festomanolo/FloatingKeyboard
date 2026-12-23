@@ -235,6 +235,8 @@ final class AccessibilityObserver {
     /// Query the system-wide focused UI element and show/hide the keyboard
     /// only when the focus state actually changes.
     func checkFocus() {
+        observeMissionControl()
+        guard !isMissionControlOpen else { return }     // nothing to type into
         observeFrontmostApp()
         openUpFrontmostApp()
         guard AXIsProcessTrusted() else {
