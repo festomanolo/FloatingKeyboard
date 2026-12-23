@@ -39,6 +39,7 @@ final class KeyboardPanel: NSPanel {
         NotificationCenter.default.addObserver(self, selector: #selector(presetChangedNotification(_:)), name: NSNotification.Name("WindowSizePresetChanged"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(positionLockChangedNotification(_:)), name: NSNotification.Name("KeyboardPositionLockChanged"), object: nil)
         
+        NotificationCenter.default.addObserver(self, selector: #selector(resized(_:)), name: NSWindow.didResizeNotification, object: self)
         NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged(_:)), name: NSWindow.didChangeOcclusionStateNotification, object: self)
         
         DispatchQueue.main.async { [weak self] in
