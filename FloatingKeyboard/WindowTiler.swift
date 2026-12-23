@@ -75,7 +75,44 @@ nonisolated final class WindowTiler: @unchecked Sendable {
             }
             return []
         }
-        moved = []
+    }
+
+    /// Runs `work` for all the apps at the same time and stores what it returns.
+    private func update(_ pids: [pid_t], _ work: @Sendable (pid_t, [Moved]) -> [Moved]) {
+        let before = pids.map { moved[$0] ?? [] }
+        var after = before
+        after.withUnsafeMutableBufferPointer { buffer in
+            nonisolated(unsafe) let results = buffer      // each iteration writes its own slot
+            DispatchQueue.concurrentPerform(iterations: pids.count) { results[$0] = work(pids[$0], before[$0]) }
+        }
+        for (pid, windows) in zip(pids, after) { moved[pid] = windows.isEmpty ? nil : windows }
+    }
+
+    private static func tile(pid: pid_t, known: [Moved], into area: CGRect, screen: CGRect) -> [Moved] {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard let windows = value(app, kAXWindowsAttribute) as? [AXUIElement] else { return known }
+        var known = known
+        for window in windows {
+            AXUIElementSetMessagingTimeout(window, 0.5)
+            // One round trip for everything we need to know.
+            var raw: CFArray?
+            let names = [kAXPositionAttribute, kAXSizeAttribute, kAXSubroleAttribute, kAXMinimizedAttribute, "AXFullScreen"]
+            guard AXUIElementCopyMultipleAttributeValues(window, names as CFArray, [], &raw) == .success,
+                  let values = raw as? [CFTypeRef], values.count == names.count,
+                  let now = rect(values[0], values[1]), screen.contains(CGPoint(x: now.midX, y: now.midY)),
+                  values[3] as? Bool != true, values[4] as? Bool != true else { continue }
+            let index = known.firstIndex { CFEqual($0.window, window) }
+            // After a size change, start again from where the window was at first.
+            let source = index.map { known[$0].original } ?? now
+            guard source.maxY > area.maxY + 1 else { continue }
+            let canResize = values[2] as? String == kAXStandardWindowSubrole && isResizable(window)
+            guard let target = TabletGeometry.fit(source, in: area, resizable: canResize), !isClose(target, now) else { continue }
+            // Apps may round the size (Terminal keeps whole rows), so remember what it really became.
+            let tiled = move(window, from: now, to: target)
+            if let index { known[index].tiled = tiled } else { known.append(Moved(window: window, original: now, tiled: tiled)) }
+        }
+        return known
     }
 
     private static func isClose(_ a: CGRect, _ b: CGRect) -> Bool {
@@ -84,10 +121,13 @@ nonisolated final class WindowTiler: @unchecked Sendable {
 
     // MARK: Accessibility helpers
 
-    private static func visiblePIDs(on screen: CGRect) -> Set<pid_t> {
+    /// The apps with normal windows on this screen, and where those windows are.
+    /// Asks the window server, not the apps, so it takes about a millisecond.
+    private static func coveredApps(on screen: CGRect) -> [pid_t: [CGRect]] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let own = ProcessInfo.processInfo.processIdentifier
-        return Set(list.compactMap { info in
+        var apps: [pid_t: [CGRect]] = [:]
+        for info in list {
             guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
                   rect.intersects(screen) else { return nil }
