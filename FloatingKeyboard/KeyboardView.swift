@@ -208,10 +208,10 @@ struct KeyboardContainerView: View {
     @ViewBuilder
     private var glassBackground: some View {
         if viewModel.theme == .neon {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(Color.black)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                         .stroke(
                             LinearGradient(colors: [.cyan, .purple, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 2
@@ -219,12 +219,12 @@ struct KeyboardContainerView: View {
                         .blur(radius: 4)
                 )
         } else if viewModel.theme == .fire {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                 .fill(
                     LinearGradient(colors: [Color(red: 0.2, green: 0, blue: 0), Color(red: 0.4, green: 0.1, blue: 0)], startPoint: .top, endPoint: .bottom)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: viewModel.isTabletModeEnabled ? 0 : 18)
                         .stroke(
                             LinearGradient(colors: [.orange, .red, .yellow], startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 2
