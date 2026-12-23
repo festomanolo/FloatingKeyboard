@@ -40,6 +40,12 @@ nonisolated enum TextFieldFinder {
         return frame.insetBy(dx: -4, dy: -4).contains(point)
     }
 
+    static func isInSpotlight(_ element: AXUIElement) -> Bool {
+        var pid: pid_t = 0
+        return AXUIElementGetPid(element, &pid) == .success
+            && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Spotlight"
+    }
+
     // MARK: Browsers
 
     /// These keep the contents of web pages to themselves until this switch is on.

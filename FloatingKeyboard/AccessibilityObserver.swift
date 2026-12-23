@@ -151,6 +151,75 @@ final class AccessibilityObserver {
         observedPID = pid
     }
 
+    /// Spotlight takes the keyboard focus without becoming the frontmost app, so it is watched all the time.
+    private var spotlightObserver: AXObserver?
+
+    private func observeSpotlight() {
+        guard spotlightObserver == nil, AXIsProcessTrusted(),
+              let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Spotlight").first?.processIdentifier else { return }
+        var created: AXObserver?
+        guard AXObserverCreate(pid, axObserverCallback, &created) == .success, let observer = created else { return }
+        let element = AXUIElementCreateApplication(pid), selfPtr = Unmanaged.passUnretained(self).toOpaque()
+        for name in [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification, kAXWindowCreatedNotification, kAXUIElementDestroyedNotification] {
+            AXObserverAddNotification(observer, element, name as CFString, selfPtr)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        spotlightObserver = observer
+    }
+
+    /// Spotlight reports the focus before its window is on screen, and closes without a word.
+    /// While it has the focus, look again now and then so the keyboard's level follows.
+    private var spotlightTask: Task<Void, Never>?
+    private func followSpotlight() {
+        guard spotlightTask == nil, let focused = lastFocusedElement else { return }
+        guard TextFieldFinder.isInSpotlight(focused) else { return }
+        spotlightTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            self?.spotlightTask = nil
+            self?.checkFocus()
+        }
+    }
+
+    // MARK: – Mission Control
+
+    private var dockObserver: AXObserver?
+    private var dockPID: pid_t = 0
+    private var isMissionControlOpen = false
+
+    /// The Dock runs Mission Control and App Exposé, and announces when they open and close.
+    private func observeMissionControl() {
+        guard AXIsProcessTrusted(),
+              let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier,
+              pid != dockPID else { return }
+        // A new Dock (it restarts now and then) has no Mission Control open.
+        if let dockObserver { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(dockObserver), .commonModes) }
+        dockObserver = nil
+        if isMissionControlOpen { missionControl(isOpen: false) }
+
+        var created: AXObserver?
+        guard AXObserverCreate(pid, missionControlCallback, &created) == .success, let observer = created else { return }
+        let element = AXUIElementCreateApplication(pid), selfPtr = Unmanaged.passUnretained(self).toOpaque()
+        for name in ["AXExposeShowAllWindows", "AXExposeShowFrontWindows", missionControlClosed] {
+            AXObserverAddNotification(observer, element, name as CFString, selfPtr)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        dockObserver = observer
+        dockPID = pid
+    }
+
+    func missionControl(isOpen: Bool) {
+        guard isOpen != isMissionControlOpen else { return }
+        isMissionControlOpen = isOpen
+        if isOpen {
+            tapTask?.cancel()
+            panel?.setAside()
+        } else {
+            panel?.bringBack()
+            lastFocusedElement = nil    // another window may have been picked: decide afresh
+            checkFocus()
+        }
+    }
+
     private func stopAXObserver() {
         if let axObserver {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(axObserver), .commonModes)
@@ -166,7 +235,11 @@ final class AccessibilityObserver {
     /// Query the system-wide focused UI element and show/hide the keyboard
     /// only when the focus state actually changes.
     func checkFocus() {
+        observeMissionControl()
+        guard !isMissionControlOpen else { return }     // nothing to type into
         observeFrontmostApp()
+        observeSpotlight()
+        followSpotlight()
         openUpFrontmostApp()
         guard AXIsProcessTrusted() else {
             return
@@ -223,7 +296,7 @@ final class AccessibilityObserver {
 
     private func tapped() {
         // The hide button must not count as a tap on whatever lies behind it.
-        guard panel?.covers(NSEvent.mouseLocation) != true else { return }
+        guard !isMissionControlOpen, panel?.covers(NSEvent.mouseLocation) != true else { return }
         tapTask?.cancel()
         isShownByTap = false
         guard panel?.viewModel.isAutoShowEnabled == true, AXIsProcessTrusted(), let point = CGEvent(source: nil)?.location else { return }
@@ -312,6 +385,15 @@ final class AccessibilityObserver {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: item)
         }
     }
+}
+
+private nonisolated let missionControlClosed = "AXExposeExit"
+
+private let missionControlCallback: AXObserverCallback = { _, _, notification, refcon in
+    guard let refcon else { return }
+    let isOpen = notification as String != missionControlClosed
+    let observer = Unmanaged<AccessibilityObserver>.fromOpaque(refcon).takeUnretainedValue()
+    MainActor.assumeIsolated { observer.missionControl(isOpen: isOpen) }    // delivered on the main run loop
 }
 
 private let axObserverCallback: AXObserverCallback = { observer, element, notification, refcon in

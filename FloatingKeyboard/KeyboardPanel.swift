@@ -39,6 +39,7 @@ final class KeyboardPanel: NSPanel {
         NotificationCenter.default.addObserver(self, selector: #selector(presetChangedNotification(_:)), name: NSNotification.Name("WindowSizePresetChanged"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(positionLockChangedNotification(_:)), name: NSNotification.Name("KeyboardPositionLockChanged"), object: nil)
         
+        NotificationCenter.default.addObserver(self, selector: #selector(resized(_:)), name: NSWindow.didResizeNotification, object: self)
         NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged(_:)), name: NSWindow.didChangeOcclusionStateNotification, object: self)
         
         DispatchQueue.main.async { [weak self] in
@@ -121,11 +122,14 @@ final class KeyboardPanel: NSPanel {
         }
     }
 
+    @objc private func resized(_ notification: Notification) { updateTapCatcher() }
+
     /// Hidden or fully covered: stop every theme animation.
     @objc private func occlusionChanged(_ notification: Notification) {
         let visible = occlusionState.contains(.visible)
         guard viewModel.isPanelVisible != visible else { return }
         viewModel.isPanelVisible = visible
+        updateTapCatcher()
         if !visible {
             viewModel.surface.pressCancelled()
             viewModel.surface.stopRipples()
@@ -135,6 +139,7 @@ final class KeyboardPanel: NSPanel {
     @objc private func positionLockChangedNotification(_ notification: Notification) {
         if let locked = notification.object as? Bool {
             self.isMovableByWindowBackground = !locked
+            updateTapCatcher()
         }
     }
 
@@ -246,6 +251,7 @@ final class KeyboardPanel: NSPanel {
     func show(animated: Bool = true) {
         guard !isVisible || isHiding else { return }
         showCount += 1
+        isSetAside = false
         // Overtaking a hide: go back to where it was, not to wherever the slide had got to.
         let targetFrame = isHiding && !viewModel.isTabletModeEnabled ? restingFrame : self.frame
         isHiding = false
@@ -258,6 +264,7 @@ final class KeyboardPanel: NSPanel {
             self.setFrame(hiddenFrame, display: true)
             alphaValue = 0
             orderFront(nil)
+            updateTapCatcher()
             
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.16
@@ -267,15 +274,22 @@ final class KeyboardPanel: NSPanel {
             }
         } else {
             orderFront(nil)
+            updateTapCatcher()
         }
     }
 
     func hide(animated: Bool = true) {
+        if isSetAside {         // already off the screen: just don't come back
+            isSetAside = false
+            tiler.restore()
+            return
+        }
         guard isVisible, !isHiding else { return }
         tiler.restore()
         
         if animated {
             isHiding = true
+            updateTapCatcher()
             let shown = showCount
             restingFrame = frame
             let screen = NSScreen.main ?? NSScreen.screens[0]
@@ -291,12 +305,57 @@ final class KeyboardPanel: NSPanel {
                 guard self.showCount == shown else { return }   // shown again meanwhile
                 self.isHiding = false
                 self.orderOut(nil)
+                self.updateTapCatcher()
                 self.alphaValue = 1
                 self.setFrame(self.restingFrame, display: false)     // so it comes back where it was
             })
         } else {
             orderOut(nil)
+            updateTapCatcher()
         }
+    }
+
+    // MARK: – Mission Control
+
+    /// Off the screen for the moment, but not dismissed: the windows above stay where they are.
+    private(set) var isSetAside = false
+
+    func setAside() {
+        guard isVisible, !isHiding else { return }
+        isSetAside = true
+        viewModel.surface.pressCancelled()
+        orderOut(nil)
+        updateTapCatcher()
+    }
+
+    func bringBack() {
+        guard isSetAside else { return }
+        isSetAside = false
+        alphaValue = 1
+        orderFront(nil)
+        updateTapCatcher()
+    }
+
+    // MARK: – Taps
+
+    private let tapCatcher = PanelTapCatcher()
+
+    /// Tells the catcher which taps are ours. When the keyboard can be dragged around by its
+    /// background or edges, only the keys are; macOS has to see the rest to move the window.
+    func updateTapCatcher() {
+        var region: CGRect?
+        if isVisible, !isHiding {
+            let whole = CGRect(origin: .zero, size: frame.size)
+            if viewModel.isTabletModeEnabled {
+                region = whole
+            } else if viewModel.isPositionLocked {
+                region = whole.insetBy(dx: 6, dy: 6)
+            } else if let keys = viewModel.surface.inputView, keys.window === self {
+                let rect = keys.convert(keys.bounds, to: nil)
+                region = CGRect(x: rect.minX, y: frame.height - rect.maxY, width: rect.width, height: rect.height)
+            }
+        }
+        tapCatcher.update(windowNumber: windowNumber, region: region)
     }
 
     // MARK: – Prevent focus hijack
@@ -363,7 +422,14 @@ final class KeyboardPanel: NSPanel {
             return false
         }
         
-        let targetLevel = imeVisible ? NSWindow.Level(NSWindow.Level.floating.rawValue - 1) : .floating
+        // Spotlight's results hang down over the keys, so go just above it while it is open.
+        let spotlightLevel = windowList.first { window in
+            guard window[kCGWindowOwnerName as String] as? String == "Spotlight", let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { return false }
+            return frame.width > 200
+        }?[kCGWindowLayer as String] as? Int
+        let targetLevel = imeVisible ? NSWindow.Level(NSWindow.Level.floating.rawValue - 1)
+            : spotlightLevel.map { NSWindow.Level($0 + 1) } ?? .floating
         if self.level != targetLevel {
             self.level = targetLevel
         }
@@ -411,6 +477,7 @@ final class KeyboardPanel: NSPanel {
     }
 
     func tabletModeChanged() {
+        defer { updateTapCatcher() }
         if viewModel.isTabletModeEnabled {
             hideDock()
         } else {
