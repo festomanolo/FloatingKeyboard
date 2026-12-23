@@ -69,7 +69,7 @@ final class KeySurfaceController {
         return cell
     }
 
-    private var isTouch: Bool { viewModel?.activeLayout == .touch }
+    private var isTouch: Bool { viewModel?.activeLayout.isTouchFirst == true }
 
     // MARK: Press handling
 
@@ -94,7 +94,7 @@ final class KeySurfaceController {
         dragAnchor = point.x
         pressConsumed = false
         cell.isPressed = true
-        if isTouch, key.spec.showsPreview { previewKey = key }
+        if viewModel?.activeLayout == .touch, key.spec.showsPreview { previewKey = key }
         if viewModel?.theme == .manolo { startTapRipple(on: key) }
 
         if alternateCharacters[key.spec.primary.lowercased()] != nil {
