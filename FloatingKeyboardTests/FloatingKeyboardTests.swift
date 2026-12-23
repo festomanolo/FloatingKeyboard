@@ -801,6 +801,31 @@ struct TabletTests {
         }
     }
 
+    @Test("Mission Control puts the keyboard aside and brings it back unchanged")
+    func missionControl() {
+        let panel = KeyboardPanel()
+        let observer = AccessibilityObserver(panel: panel)
+        defer { panel.orderOut(nil) }
+        // Hidden before: stays hidden after.
+        observer.missionControl(isOpen: true)
+        observer.missionControl(isOpen: false)
+        #expect(!panel.isVisible)
+
+        panel.show(animated: false)
+        let frame = panel.frame
+        observer.missionControl(isOpen: true)
+        #expect(!panel.isVisible)
+        observer.missionControl(isOpen: true)       // Mission Control → App Exposé
+        observer.missionControl(isOpen: false)
+        #expect(panel.isVisible && panel.frame == frame)
+
+        // Dismissed meanwhile: doesn't come back.
+        observer.missionControl(isOpen: true)
+        panel.hide()
+        observer.missionControl(isOpen: false)
+        #expect(!panel.isVisible)
+    }
+
     @Test("Fn swaps the number row for F1–F12 and back")
     func functionKeys() {
         let f = Fixture()
