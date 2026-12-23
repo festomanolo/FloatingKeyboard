@@ -1,0 +1,14 @@
+Language data in FloatingKeyboard
+
+The files en.fkm and sw.fkm hold letter, word and word-pair statistics computed from:
+
+en.fkm  English Wikinews, https://en.wikinews.org
+        Creative Commons Attribution (CC BY), by Wikinews contributors.
+
+sw.fkm  Kiswahili Wikipedia, https://sw.wikipedia.org
+        Creative Commons Attribution-ShareAlike (CC BY-SA), by Wikipedia contributors.
+        sw.fkm is made available under the same licence.
+
+Source: https://dumps.wikimedia.org (downloaded December 2026). The text was cleaned, split
+into sentences and reduced to statistics by fk-engine/tools/extract_text.py and
+fk-engine/src/bin/build_model.rs. It is not endorsed by the contributors.

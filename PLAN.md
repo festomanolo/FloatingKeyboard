@@ -1,6 +1,26 @@
 # FloatingKeyboard: Plan (Option B)
 
-Status: **plan only, nothing implemented yet.** Written 2026-12-22.
+Status: **all phases built, 2026-12-23.** Measurements are in `docs/perf-baseline.md`.
+
+What differs from the plan below:
+
+- **Volume** was never polled; it is now read, set and observed through CoreAudio.
+- **Clipboard** keeps checking its counter while the keyboard is hidden. Pausing would lose
+  everything copied in the meantime.
+- **Language data** is English Wikinews (CC BY) and Kiswahili Wikipedia (CC BY-SA); the Leipzig
+  site could not be reached. See `FloatingKeyboard/Models/LANGUAGE-DATA-NOTICE.txt`.
+- **macOS has no Kiswahili completions**, so suggestions use `fk-engine` for both languages.
+- **Key resizing defaults to Light**, which had the fewest errors. A key's centre 70% always
+  wins, which covers both safety rules in 3.1.
+- **Suggestions show on Touch only** by default, so Desktop keys keep their height.
+
+- **Tablet Mode works like Windows'**: Touch layout by default, full width, 48% of the screen
+  height (S 38%, M 43%), and `WindowTiler` fits every covered window into the space above, then
+  puts it back when the keyboard closes.
+
+Still to check by hand: a real touchscreen, window tiling with your everyday apps, text reading in each app on the Phase 5 list,
+Instruments' Animation Hitches, the switch with real hardware, and the comparison with Apple's
+Accessibility Keyboard.
 
 Approach chosen: **keep the Swift/SwiftUI app, fix what makes it heavy, and use Rust only
 where the work is genuinely heavy** (the language engine behind key resizing and
