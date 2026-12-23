@@ -83,7 +83,10 @@ final class TypingContext {
     func startClickMonitor() {
         guard clickMonitor == nil else { return }
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reset() }
+            MainActor.assumeIsolated {
+                // Taps on our own keys can arrive here too.
+                if AppDelegate.shared?.keyboardPanel?.covers(NSEvent.mouseLocation) != true { self?.reset() }
+            }
         }
     }
 
