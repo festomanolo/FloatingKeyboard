@@ -315,6 +315,49 @@ final class KeyboardPanel: NSPanel {
         }
     }
 
+    // MARK: – Mission Control
+
+    /// Off the screen for the moment, but not dismissed: the windows above stay where they are.
+    private(set) var isSetAside = false
+
+    func setAside() {
+        guard isVisible, !isHiding else { return }
+        isSetAside = true
+        viewModel.surface.pressCancelled()
+        orderOut(nil)
+        updateTapCatcher()
+    }
+
+    func bringBack() {
+        guard isSetAside else { return }
+        isSetAside = false
+        alphaValue = 1
+        orderFront(nil)
+        updateTapCatcher()
+    }
+
+    // MARK: – Taps
+
+    private let tapCatcher = PanelTapCatcher()
+
+    /// Tells the catcher which taps are ours. When the keyboard can be dragged around by its
+    /// background or edges, only the keys are; macOS has to see the rest to move the window.
+    func updateTapCatcher() {
+        var region: CGRect?
+        if isVisible, !isHiding {
+            let whole = CGRect(origin: .zero, size: frame.size)
+            if viewModel.isTabletModeEnabled {
+                region = whole
+            } else if viewModel.isPositionLocked {
+                region = whole.insetBy(dx: 6, dy: 6)
+            } else if let keys = viewModel.surface.inputView, keys.window === self {
+                let rect = keys.convert(keys.bounds, to: nil)
+                region = CGRect(x: rect.minX, y: frame.height - rect.maxY, width: rect.width, height: rect.height)
+            }
+        }
+        tapCatcher.update(windowNumber: windowNumber, region: region)
+    }
+
     // MARK: – Prevent focus hijack
 
     override var canBecomeKey:  Bool { false }
