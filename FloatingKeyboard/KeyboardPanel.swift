@@ -122,6 +122,8 @@ final class KeyboardPanel: NSPanel {
         }
     }
 
+    @objc private func resized(_ notification: Notification) { updateTapCatcher() }
+
     /// Hidden or fully covered: stop every theme animation.
     @objc private func occlusionChanged(_ notification: Notification) {
         let visible = occlusionState.contains(.visible)
