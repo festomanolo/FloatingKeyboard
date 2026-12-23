@@ -333,12 +333,16 @@ extension KeyGrid {
         case .touch:
             let rows: [[KeySpec]]
             switch request.touchLayer {
-            case .letters:     rows = kTouchLetters
+            case .letters, .function: rows = kTouchLetters
             case .symbols:     rows = kTouchSymbols
             case .moreSymbols: rows = kTouchMoreSymbols
             }
             keys += request.isSplit ? Self.placeSplit(rows: rows, in: area) : Self.place(rows: rows, in: area)
+        case .tablet:
+            // Half a gap at the sides: with `reach`, a tap on the very edge of the screen still counts.
+            keys += Self.placeAligned(rows: request.touchLayer == .function ? kTabletFunction : kTabletLetters,
+                                      in: area.insetBy(dx: Self.spacing / 2, dy: 0))
         }
-        self.init(keys: keys, reach: request.layout == .touch ? Self.spacing / 2 : 0)
+        self.init(keys: keys, reach: request.layout.isTouchFirst ? Self.spacing / 2 : 0)
     }
 }
