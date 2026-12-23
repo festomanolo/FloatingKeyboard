@@ -274,6 +274,7 @@ final class KeyboardPanel: NSPanel {
             }
         } else {
             orderFront(nil)
+            updateTapCatcher()
         }
     }
 
