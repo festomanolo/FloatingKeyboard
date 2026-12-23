@@ -74,7 +74,8 @@ final class TypingContext {
     }
 
     func focusChanged(to element: AXUIElement?) {
-        self.element = element
+        // Spotlight is busy searching after every letter; asking it for its text as well only slows it down.
+        self.element = element.flatMap { TextFieldFinder.isInSpotlight($0) ? nil : $0 }
         isPasswordField = element.map { Self.attribute($0, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole } ?? false
         reset()
     }
