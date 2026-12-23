@@ -29,6 +29,7 @@ struct SafariTabPill: View {
         case .compact: return "rectangle.compress.vertical"
         case .numpad:  return "square.grid.3x3.fill"
         case .touch:   return "hand.tap.fill"
+        case .tablet:  return "ipad.landscape"
         }
     }
 
@@ -144,8 +145,8 @@ struct KeyboardContainerView: View {
                     
                     HStack(spacing: 0) {
                         layoutContent
-                            .padding(.horizontal, 8)
-                            .padding(.bottom, 4)
+                            .padding(.horizontal, viewModel.isTabletModeEnabled ? 0 : 8)
+                            .padding(.bottom, viewModel.isTabletModeEnabled ? 1 : 4)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .offset(x: viewModel.isLightningActive ? CGFloat.random(in: -4...4) : 0,
                                    y: viewModel.isLightningActive ? CGFloat.random(in: -4...4) : 0)
@@ -177,6 +178,7 @@ struct KeyboardContainerView: View {
             // Dedicated touch-friendly resize grip in bottom-right corner
             if !viewModel.isTabletModeEnabled { TouchResizeHandle().padding(4) }
         }
+        .ignoresSafeArea()   // the hidden title bar would leave an empty strip on top
         // Apply the opacity the user set with the slider.
         .opacity(viewModel.opacity)
         // ── Swipe down → hide ──────────────────────────────────────────────
