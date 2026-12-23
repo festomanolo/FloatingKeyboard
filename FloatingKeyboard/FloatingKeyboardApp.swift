@@ -117,6 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         accessibilityObserver?.prepareToQuit()
         keyboardPanel?.prepareToQuit()
+        // A question to an app that never answers must not keep this one alive.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
     }
 
     // MARK: Accessibility Permission
