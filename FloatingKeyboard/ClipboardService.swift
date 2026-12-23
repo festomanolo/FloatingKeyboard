@@ -27,10 +27,9 @@ final class ClipboardService {
         self.viewModel = vm
         
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.checkPasteboard()
-            }
+            MainActor.assumeIsolated { self?.checkPasteboard() }
         }
+        timer?.tolerance = 0.5   // lets macOS batch the wake-up; the check only compares a counter
     }
     
     func stopMonitoring() {
