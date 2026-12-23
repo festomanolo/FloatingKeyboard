@@ -134,6 +134,12 @@ nonisolated final class WindowTiler: @unchecked Sendable {
     private static func coveredApps(on screen: CGRect) -> [pid_t: [CGRect]] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let own = ProcessInfo.processInfo.processIdentifier
+        #if DEBUG
+        // Test runs leave the developer's windows alone: FK_TILE_ONLY="123,456" (process IDs, may be empty).
+        let only = ProcessInfo.processInfo.environment["FK_TILE_ONLY"].map { $0.split(separator: ",").compactMap { pid_t($0) } }
+        #else
+        let only: [pid_t]? = nil
+        #endif
         var apps: [pid_t: [CGRect]] = [:]
         for info in list {
             guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
