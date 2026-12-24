@@ -76,15 +76,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Utility / background app – no Dock icon, no menu bar.
         NSApp.setActivationPolicy(.accessory)
 
-        // Prompt the user for Accessibility access (needed for AX API + CGEvent).
-        requestAccessibilityPermission()
+        // Opened from the disk image: say what to do instead of asking for a permission that won't last.
+        if SetupStep.isOnDiskImage { return SetupWindowManager.shared.show(.moveToApplications) }
 
         // Build the floating glass panel.
         let panel = KeyboardPanel()
         keyboardPanel = panel
         if panel.viewModel.isTabletModeEnabled { panel.hideDock() }
-        // In Tablet Mode it waits for a text field, but the permission message has to be seen.
-        if !panel.viewModel.isTabletModeEnabled || !AXIsProcessTrusted() { panel.present() }
+        // Needed for the AX API and CGEvent. The keyboard can't type a letter without it.
+        let step = SetupStep.current(isOnDiskImage: false, isTrusted: AXIsProcessTrusted())
+        if step == .ready {
+            // In Tablet Mode it waits for a text field.
+            if !panel.viewModel.isTabletModeEnabled { panel.present() }
+        } else {
+            SetupWindowManager.shared.show(step, viewModel: panel.viewModel) { [weak panel] in
+                guard let panel else { return }
+                // Its event tap could not be made without the permission.
+                KeyboardSuppressor.shared.setEnabled(panel.viewModel.isInternalKeyboardDisabled)
+                if !panel.viewModel.isTabletModeEnabled { panel.present() }
+            }
+        }
 
         // Status-bar icon so the user can show / hide / quit.
         buildStatusBar()
@@ -119,14 +130,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboardPanel?.prepareToQuit()
         // A question to an app that never answers must not keep this one alive.
         DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
-    }
-
-    // MARK: Accessibility Permission
-
-    private func requestAccessibilityPermission() {
-        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        let opts = [promptKey: true] as CFDictionary
-        AXIsProcessTrustedWithOptions(opts)
     }
 
     // MARK: Status Bar

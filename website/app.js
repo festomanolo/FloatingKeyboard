@@ -1,913 +1,585 @@
-/**
- * FloatingKeyboard — Official Website Interactive Engine
- * • Dynamic Live Canvas Theme Animations (Fire embers, Thunder lightning & rain, Neon scanlines, Manolo gold shockwaves, Glass specular sweep)
- * • Zero-Latency Mechanical Switch Sound Engine (Real audio samples + Web Audio synthesizer fallback)
- * • Auto-cycling Theme Showcase with Interactive Tabs & Hover-Pause
- * • System-wide Interactive Sound Feedback on Keys and UI Controls
- */
+/* ===========================================================================
+   FloatingKeyboard — site behaviour
+   Sound is routed through a real Web Audio graph (buffer -> gain -> analyser)
+   so the hero trace is measured output rather than a decorative animation.
+   =========================================================================== */
+(function () {
+  'use strict';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 1. Theme Configuration & Data
-// ═══════════════════════════════════════════════════════════════════════════
+  var root = document.documentElement;
+  root.classList.add('js');
 
-const THEMES = {
-  glass: {
-    name: 'Glass',
-    image: 'assets/screenshots/keyboard-desktop-glass.png',
-    desc: 'Classic frosted ultra-thin translucent glass with subtle refraction and dark system keycaps.',
-    accent: '#0A84FF'
-  },
-  neon: {
-    name: 'Cyber Neon',
-    image: 'assets/screenshots/keyboard-desktop-neon.png',
-    desc: 'Deep pitch obsidian chassis with glowing electric cyan typography and neon reactive accents.',
-    accent: '#00F0FF'
-  },
-  fire: {
-    name: 'Blazing Fire',
-    image: 'assets/screenshots/keyboard-desktop-fire.png',
-    desc: 'Crimson-amber volcanic gradient with warm golden key typography and amber lock badge.',
-    accent: '#FF4500'
-  },
-  thunder: {
-    name: 'Thunder Storm',
-    image: 'assets/screenshots/keyboard-desktop-thunder.png',
-    desc: 'Atmospheric midnight indigo storm aesthetic with electric blue rainfall and lightning ambiance.',
-    accent: '#5E5CE6'
-  },
-  dark: {
-    name: 'Dark Obsidian',
-    image: 'assets/screenshots/keyboard-desktop-dark.png',
-    desc: 'Minimalist stealth dark mode engineered for maximum contrast in low-light coding environments.',
-    accent: '#8E8E93'
-  },
-  light: {
-    name: 'Pure Light',
-    image: 'assets/screenshots/keyboard-desktop-light.png',
-    desc: 'Clean, high-visibility daylight aesthetic with crisp tactile contrast and black typography.',
-    accent: '#007AFF'
-  },
-  manolo: {
-    name: 'Manolo Signature',
-    image: 'assets/screenshots/keyboard-desktop-manolo.png',
-    desc: 'Exclusive bespoke theme with golden perimeter framing and dynamic shockwave particle effects.',
-    accent: '#FFD700'
-  }
-};
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const SOUND_ASSETS = {
-  thocky: [
-    'assets/sounds/thock_0.mp3',
-    'assets/sounds/thock_1.mp3',
-    'assets/sounds/thock_2.mp3',
-    'assets/sounds/thock_3.mp3',
-    'assets/sounds/thock_4.mp3',
-    'assets/sounds/thock_space.mp3'
-  ],
-  clicky: [
-    'assets/sounds/clicky_0.mp3',
-    'assets/sounds/clicky_1.mp3',
-    'assets/sounds/clicky_2.mp3',
-    'assets/sounds/clicky_3.mp3',
-    'assets/sounds/clicky_4.mp3',
-    'assets/sounds/clicky.wav'
-  ],
-  tactile: [
-    'assets/sounds/tactile_0.mp3',
-    'assets/sounds/tactile_1.mp3',
-    'assets/sounds/tactile_2.mp3',
-    'assets/sounds/tactile_3.mp3',
-    'assets/sounds/tactile_4.mp3',
-    'assets/sounds/tactile_enter.mp3',
-    'assets/sounds/tactile_backspace.mp3'
-  ],
-  futuristic: [
-    'assets/sounds/futuristic.wav'
-  ]
-};
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 2. Live Theme Canvas Particle Engine
-// ═══════════════════════════════════════════════════════════════════════════
-
-class ThemeCanvasAnimator {
-  constructor(canvasId) {
-    this.canvas = document.getElementById(canvasId);
-    if (!this.canvas) return;
-    this.ctx = this.canvas.getContext('2d');
-    this.currentTheme = 'glass';
-    this.particles = [];
-    this.lightningBranches = [];
-    this.lightningIntensity = 0;
-    this.nextLightningTime = Date.now() + 2500;
-    this.sweepProgress = 0;
-    this.shockwaves = [];
-    this.animId = null;
-
-    this.resize();
-    window.addEventListener('resize', () => this.resize());
-    this.initParticles();
-    this.start();
-  }
-
-  resize() {
-    const rect = this.canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    this.width = rect.width;
-    this.height = rect.height;
-    this.canvas.width = Math.floor(rect.width * dpr);
-    this.canvas.height = Math.floor(rect.height * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  setTheme(themeKey) {
-    if (this.currentTheme === themeKey) return;
-    this.currentTheme = themeKey;
-    this.particles = [];
-    this.shockwaves = [];
-    this.lightningIntensity = 0;
-    this.initParticles();
-  }
-
-  initParticles() {
-    const w = this.width || 800;
-    const h = this.height || 260;
-
-    if (this.currentTheme === 'fire') {
-      for (let i = 0; i < 65; i++) {
-        this.particles.push({
-          x: Math.random() * w,
-          y: h - Math.random() * 40,
-          vx: (Math.random() - 0.5) * 1.2,
-          vy: -(Math.random() * 1.8 + 0.8),
-          size: Math.random() * 3 + 1.2,
-          alpha: Math.random() * 0.9 + 0.1,
-          decay: Math.random() * 0.012 + 0.005,
-          hue: Math.random() * 35 + 15 // 15 = crimson/amber, 45 = gold
-        });
-      }
-    } else if (this.currentTheme === 'thunder') {
-      for (let i = 0; i < 70; i++) {
-        this.particles.push({
-          x: Math.random() * (w + 100),
-          y: Math.random() * h,
-          vx: -1.2 - Math.random() * 0.8,
-          vy: Math.random() * 12 + 10,
-          length: Math.random() * 18 + 12,
-          alpha: Math.random() * 0.4 + 0.2
-        });
-      }
-    } else if (this.currentTheme === 'neon') {
-      for (let i = 0; i < 35; i++) {
-        this.particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.6,
-          vy: (Math.random() - 0.5) * 0.6,
-          size: Math.random() * 2.5 + 1,
-          color: Math.random() > 0.4 ? 'rgba(0, 240, 255,' : 'rgba(255, 0, 180,',
-          alpha: Math.random() * 0.7 + 0.2
-        });
-      }
-    } else if (this.currentTheme === 'manolo') {
-      for (let i = 0; i < 45; i++) {
-        this.particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.8,
-          vy: -(Math.random() * 0.8 + 0.2),
-          size: Math.random() * 3 + 1,
-          alpha: Math.random() * 0.8 + 0.2,
-          decay: Math.random() * 0.008 + 0.004,
-          spin: Math.random() * Math.PI * 2
-        });
-      }
-      this.shockwaves.push({ x: w / 2, y: h / 2, r: 10, alpha: 0.9 });
-    } else if (this.currentTheme === 'glass') {
-      for (let i = 0; i < 20; i++) {
-        this.particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.4,
-          vy: -(Math.random() * 0.3 + 0.1),
-          r: Math.random() * 16 + 6,
-          alpha: Math.random() * 0.18 + 0.06
-        });
-      }
+  /* ---------------------------------------------------------------------
+     Sample sets
+     Last entry of each set is the dedicated wide-key take where one exists.
+     --------------------------------------------------------------------- */
+  var PROFILES = {
+    thocky: {
+      keys:  ['assets/sounds/thock_0.mp3','assets/sounds/thock_1.mp3','assets/sounds/thock_2.mp3','assets/sounds/thock_3.mp3','assets/sounds/thock_4.mp3'],
+      space: 'assets/sounds/thock_space.mp3'
+    },
+    clicky: {
+      keys:  ['assets/sounds/clicky_0.mp3','assets/sounds/clicky_1.mp3','assets/sounds/clicky_2.mp3','assets/sounds/clicky_3.mp3','assets/sounds/clicky_4.mp3'],
+      space: 'assets/sounds/clicky.wav'
+    },
+    tactile: {
+      keys:  ['assets/sounds/tactile_0.mp3','assets/sounds/tactile_1.mp3','assets/sounds/tactile_2.mp3','assets/sounds/tactile_3.mp3','assets/sounds/tactile_4.mp3'],
+      space: 'assets/sounds/tactile_backspace.mp3',
+      enter: 'assets/sounds/tactile_enter.mp3'
+    },
+    futuristic: {
+      keys:  ['assets/sounds/futuristic.wav'],
+      space: 'assets/sounds/futuristic.wav'
     }
+  };
+
+  /* =====================================================================
+     Switch engine
+     ===================================================================== */
+  function SwitchEngine() {
+    this.profile = 'thocky';
+    this.enabled = localStorage.getItem('fk-sound') !== 'off';
+    this.ctx = null;
+    this.master = null;
+    this.analyser = null;
+    this.buffers = {};      // url -> AudioBuffer
+    this.pending = {};      // url -> Promise
+    this.lastVoiceAt = 0;
+    this.voices = 0;
+    this.MAX_VOICES = 18;   // matches the app's own polyphony
+    this.lastIndex = -1;
   }
 
-  triggerSpark(x, y) {
-    for (let i = 0; i < 12; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = Math.random() * 4 + 1.5;
-      this.particles.push({
-        x: x,
-        y: y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: Math.random() * 2.5 + 1.5,
-        alpha: 1.0,
-        decay: 0.035,
-        hue: this.currentTheme === 'neon' ? 190 : 38
+  SwitchEngine.prototype.boot = function () {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') { this.ctx.resume(); }
+      return this.ctx;
+    }
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) { return null; }
+
+    this.ctx = new Ctx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.85;
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0.72;
+
+    this.master.connect(this.analyser);
+    this.analyser.connect(this.ctx.destination);
+
+    this.warm(this.profile);
+    return this.ctx;
+  };
+
+  // Fetch + decode every sample in a profile, once.
+  SwitchEngine.prototype.warm = function (name) {
+    var set = PROFILES[name];
+    if (!set) { return; }
+    var urls = set.keys.slice();
+    if (set.space) { urls.push(set.space); }
+    if (set.enter) { urls.push(set.enter); }
+    urls.forEach(this.load, this);
+  };
+
+  SwitchEngine.prototype.load = function (url) {
+    var self = this;
+    if (this.buffers[url] || this.pending[url]) { return this.pending[url]; }
+    if (!this.ctx) { return null; }
+
+    this.pending[url] = fetch(url)
+      .then(function (r) {
+        if (!r.ok) { throw new Error(r.status + ' ' + url); }
+        return r.arrayBuffer();
+      })
+      .then(function (buf) {
+        return self.ctx.decodeAudioData(buf);
+      })
+      .then(function (decoded) {
+        self.buffers[url] = decoded;
+        return decoded;
+      })
+      .catch(function () {
+        // Sample missing or undecodable — the synth path covers it.
+        return null;
       });
+
+    return this.pending[url];
+  };
+
+  SwitchEngine.prototype.setProfile = function (name) {
+    if (!PROFILES[name]) { return; }
+    this.profile = name;
+    this.lastIndex = -1;
+    if (this.ctx) { this.warm(name); }
+  };
+
+  SwitchEngine.prototype.setEnabled = function (on) {
+    this.enabled = !!on;
+    localStorage.setItem('fk-sound', on ? 'on' : 'off');
+  };
+
+  /* kind: 'key' | 'space' | 'enter' | 'ui' */
+  SwitchEngine.prototype.play = function (kind) {
+    if (!this.enabled) { return; }
+    var ctx = this.boot();
+    if (!ctx) { return; }
+    if (this.voices >= this.MAX_VOICES) { return; }
+
+    var set = PROFILES[this.profile];
+    var url;
+
+    if (kind === 'space' && set.space)      { url = set.space; }
+    else if (kind === 'enter' && set.enter) { url = set.enter; }
+    else {
+      // Never repeat the same take twice running — that is what makes a real
+      // board sound irregular rather than looped.
+      var n = set.keys.length;
+      var i = Math.floor(Math.random() * n);
+      if (n > 1 && i === this.lastIndex) { i = (i + 1) % n; }
+      this.lastIndex = i;
+      url = set.keys[i];
     }
-  }
 
-  generateLightningBolt(w, h) {
-    const startX = Math.random() * w * 0.7 + w * 0.15;
-    const branches = [];
-    let curX = startX;
-    let curY = 0;
+    var buf = this.buffers[url];
+    if (!buf) {
+      this.load(url);
+      this.synth(kind);
+      return;
+    }
 
-    while (curY < h * 0.85) {
-      const nextX = curX + (Math.random() - 0.5) * 45;
-      const nextY = curY + Math.random() * 25 + 15;
-      branches.push({ x1: curX, y1: curY, x2: nextX, y2: nextY });
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    // Slight per-press detune keeps repeated keys from phasing into a loop.
+    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.06;
 
-      // Occasional sub-branch
-      if (Math.random() > 0.65) {
-        const subX = nextX + (Math.random() - 0.5) * 35;
-        const subY = nextY + Math.random() * 20 + 10;
-        branches.push({ x1: nextX, y1: nextY, x2: subX, y2: subY });
+    var g = ctx.createGain();
+    g.gain.value = kind === 'ui' ? 0.34 : (0.72 + Math.random() * 0.18);
+
+    src.connect(g);
+    g.connect(this.master);
+
+    this.voices++;
+    var self = this;
+    src.onended = function () { self.voices--; };
+    src.start(0);
+
+    this.lastVoiceAt = performance.now();
+  };
+
+  // Fallback while samples are still decoding, or if they failed to load.
+  SwitchEngine.prototype.synth = function (kind) {
+    var ctx = this.ctx;
+    if (!ctx) { return; }
+    var now = ctx.currentTime;
+    var p = this.profile;
+
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+
+    var dur = 0.06;
+    if (p === 'clicky') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(2500, now);
+      osc.frequency.exponentialRampToValueAtTime(1500, now + 0.014);
+      lp.frequency.value = 6000;
+      dur = 0.022;
+      g.gain.setValueAtTime(0.28, now);
+    } else if (p === 'futuristic') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1760, now + 0.05);
+      lp.frequency.value = 8000;
+      dur = 0.07;
+      g.gain.setValueAtTime(0.22, now);
+    } else if (p === 'tactile') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(215, now);
+      osc.frequency.exponentialRampToValueAtTime(85, now + 0.04);
+      lp.frequency.value = 600;
+      dur = 0.05;
+      g.gain.setValueAtTime(0.34, now);
+    } else {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(kind === 'space' ? 120 : 158, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.05);
+      lp.frequency.value = 380;
+      dur = 0.075;
+      g.gain.setValueAtTime(0.4, now);
+    }
+
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(lp); lp.connect(g); g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+
+    this.lastVoiceAt = performance.now();
+  };
+
+  var engine = new SwitchEngine();
+
+  /* =====================================================================
+     Waveform — draws real analyser output, idles as a flat line
+     ===================================================================== */
+  (function waveform() {
+    var cv = document.getElementById('wave');
+    if (!cv) { return; }
+    var ctx2d = cv.getContext('2d');
+    var data = null;
+    var w = 0, h = 0, running = false;
+
+    function size() {
+      var r = cv.getBoundingClientRect();
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = r.width; h = r.height;
+      cv.width = Math.max(1, Math.round(w * dpr));
+      cv.height = Math.max(1, Math.round(h * dpr));
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!running) { flat(); }
+    }
+
+    function stroke() {
+      var s = getComputedStyle(root).getPropertyValue('--amber').trim();
+      return s || '#FF8F1F';
+    }
+
+    function flat() {
+      if (!w || !h) { return; }
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.strokeStyle = stroke();
+      ctx2d.globalAlpha = 0.28;
+      ctx2d.lineWidth = 1;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, h / 2);
+      ctx2d.lineTo(w, h / 2);
+      ctx2d.stroke();
+      ctx2d.globalAlpha = 1;
+    }
+
+    function frame() {
+      if (!engine.analyser) { running = false; flat(); return; }
+
+      if (!data || data.length !== engine.analyser.frequencyBinCount) {
+        data = new Uint8Array(engine.analyser.fftSize);
       }
+      engine.analyser.getByteTimeDomainData(data);
 
-      curX = nextX;
-      curY = nextY;
-    }
-    return branches;
-  }
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.strokeStyle = stroke();
+      ctx2d.lineWidth = 1.5;
+      ctx2d.lineJoin = 'round';
+      ctx2d.beginPath();
 
-  start() {
-    const loop = () => {
-      this.render();
-      this.animId = requestAnimationFrame(loop);
-    };
-    this.animId = requestAnimationFrame(loop);
-  }
-
-  render() {
-    const ctx = this.ctx;
-    const w = this.width;
-    const h = this.height;
-    if (!ctx || !w || !h) return;
-
-    ctx.clearRect(0, 0, w, h);
-
-    switch (this.currentTheme) {
-      case 'fire':
-        this.renderFire(ctx, w, h);
-        break;
-      case 'thunder':
-        this.renderThunder(ctx, w, h);
-        break;
-      case 'neon':
-        this.renderNeon(ctx, w, h);
-        break;
-      case 'manolo':
-        this.renderManolo(ctx, w, h);
-        break;
-      case 'glass':
-        this.renderGlass(ctx, w, h);
-        break;
-      case 'dark':
-        this.renderDark(ctx, w, h);
-        break;
-      case 'light':
-        this.renderLight(ctx, w, h);
-        break;
-    }
-  }
-
-  renderFire(ctx, w, h) {
-    // Warm volcanic glow from bottom
-    const pulse = 0.18 + Math.sin(Date.now() * 0.005) * 0.06;
-    const grad = ctx.createLinearGradient(0, h, 0, h - 90);
-    grad.addColorStop(0, `rgba(255, 60, 0, ${pulse})`);
-    grad.addColorStop(0.5, `rgba(255, 140, 0, ${pulse * 0.4})`);
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, h - 90, w, 90);
-
-    // Rising embers
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.x += p.vx + Math.sin(Date.now() * 0.003 + p.y) * 0.5;
-      p.y += p.vy;
-      p.alpha -= p.decay;
-
-      if (p.alpha <= 0 || p.y < -10) {
-        p.x = Math.random() * w;
-        p.y = h - Math.random() * 20;
-        p.vx = (Math.random() - 0.5) * 1.2;
-        p.vy = -(Math.random() * 1.8 + 0.8);
-        p.alpha = Math.random() * 0.9 + 0.2;
+      var step = w / data.length;
+      var peak = 0;
+      for (var i = 0; i < data.length; i++) {
+        var v = (data[i] - 128) / 128;
+        if (Math.abs(v) > peak) { peak = Math.abs(v); }
+        var y = h / 2 + v * (h * 0.42);
+        if (i === 0) { ctx2d.moveTo(0, y); } else { ctx2d.lineTo(i * step, y); }
       }
+      ctx2d.stroke();
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${p.hue}, 100%, 60%, ${p.alpha})`;
-      ctx.shadowColor = `hsla(${p.hue}, 100%, 50%, 0.8)`;
-      ctx.shadowBlur = p.size * 3;
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  renderThunder(ctx, w, h) {
-    const now = Date.now();
-
-    // Check for periodic lightning
-    if (now > this.nextLightningTime) {
-      this.lightningIntensity = 1.0;
-      this.lightningBranches = this.generateLightningBolt(w, h);
-      this.nextLightningTime = now + 2800 + Math.random() * 2500;
-    }
-
-    // Lightning Flash Ambient
-    if (this.lightningIntensity > 0.02) {
-      ctx.fillStyle = `rgba(180, 220, 255, ${this.lightningIntensity * 0.35})`;
-      ctx.fillRect(0, 0, w, h);
-
-      // Render lightning branches
-      ctx.save();
-      ctx.strokeStyle = `rgba(255, 255, 255, ${this.lightningIntensity})`;
-      ctx.shadowColor = 'rgba(100, 200, 255, 0.9)';
-      ctx.shadowBlur = 15;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      for (const seg of this.lightningBranches) {
-        ctx.moveTo(seg.x1, seg.y1);
-        ctx.lineTo(seg.x2, seg.y2);
+      // Stop the loop once the signal has actually died away.
+      if (peak < 0.004 && performance.now() - engine.lastVoiceAt > 700) {
+        running = false;
+        flat();
+        return;
       }
-      ctx.stroke();
-      ctx.restore();
-
-      this.lightningIntensity *= 0.86; // Flash decay
+      requestAnimationFrame(frame);
     }
 
-    // Slanted Falling Rain Streaks
-    ctx.strokeStyle = 'rgba(130, 190, 255, 0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (const p of this.particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-
-      if (p.y > h) {
-        p.x = Math.random() * (w + 100);
-        p.y = -20;
-      }
-
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x + p.vx * 1.5, p.y + p.length);
-    }
-    ctx.stroke();
-  }
-
-  renderNeon(ctx, w, h) {
-    // Horizontal Laser Scanning Beam
-    this.sweepProgress = (this.sweepProgress + 0.0035) % 1;
-    const beamY = this.sweepProgress * h;
-
-    const grad = ctx.createLinearGradient(0, beamY - 14, 0, beamY + 14);
-    grad.addColorStop(0, 'rgba(0, 240, 255, 0)');
-    grad.addColorStop(0.5, 'rgba(0, 240, 255, 0.28)');
-    grad.addColorStop(1, 'rgba(0, 240, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, beamY - 14, w, 28);
-
-    // Neon Cyber Motes
-    for (const p of this.particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.x < 0) p.x = w;
-      if (p.x > w) p.x = 0;
-      if (p.y < 0) p.y = h;
-      if (p.y > h) p.y = 0;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = `${p.color} ${p.alpha})`;
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 8;
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  renderManolo(ctx, w, h) {
-    // Expanding Golden Shockwaves
-    if (this.shockwaves.length === 0 || this.shockwaves[this.shockwaves.length - 1].r > 90) {
-      this.shockwaves.push({ x: w / 2, y: h / 2, r: 0, alpha: 0.85 });
-    }
-
-    ctx.save();
-    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-      const sw = this.shockwaves[i];
-      sw.r += 2.2;
-      sw.alpha -= 0.009;
-
-      if (sw.alpha <= 0) {
-        this.shockwaves.splice(i, 1);
-        continue;
-      }
-
-      ctx.beginPath();
-      ctx.ellipse(sw.x, sw.y, sw.r * 1.8, sw.r, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255, 215, 0, ${sw.alpha})`;
-      ctx.lineWidth = 1.8;
-      ctx.shadowColor = 'rgba(255, 200, 0, 0.7)';
-      ctx.shadowBlur = 12;
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Gold Luxury Stardust
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.spin += 0.04;
-      p.alpha -= p.decay;
-
-      if (p.alpha <= 0 || p.y < -10) {
-        p.x = Math.random() * w;
-        p.y = h + 10;
-        p.alpha = Math.random() * 0.8 + 0.3;
-      }
-
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.spin);
-      ctx.beginPath();
-      // 4-point golden starlet
-      ctx.moveTo(0, -p.size * 2);
-      ctx.lineTo(p.size * 0.5, -p.size * 0.5);
-      ctx.lineTo(p.size * 2, 0);
-      ctx.lineTo(p.size * 0.5, p.size * 0.5);
-      ctx.lineTo(0, p.size * 2);
-      ctx.lineTo(-p.size * 0.5, p.size * 0.5);
-      ctx.lineTo(-p.size * 2, 0);
-      ctx.lineTo(-p.size * 0.5, -p.size * 0.5);
-      ctx.closePath();
-      ctx.fillStyle = `rgba(255, 220, 80, ${p.alpha})`;
-      ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
-      ctx.shadowBlur = 6;
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  renderGlass(ctx, w, h) {
-    // Diagonal Specular Reflection Sweep
-    this.sweepProgress = (this.sweepProgress + 0.0022) % 1;
-    const sweepX = this.sweepProgress * (w + 400) - 200;
-
-    const grad = ctx.createLinearGradient(sweepX - 80, 0, sweepX + 80, h);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-
-    ctx.save();
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(sweepX - 80, 0);
-    ctx.lineTo(sweepX + 60, 0);
-    ctx.lineTo(sweepX - 20, h);
-    ctx.lineTo(sweepX - 160, h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Floating Frosted Glass Bokeh Circles
-    for (const p of this.particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.x < -20) p.x = w + 20;
-      if (p.x > w + 20) p.x = -20;
-      if (p.y < -20) p.y = h + 20;
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
-      ctx.fill();
-    }
-  }
-
-  renderDark(ctx, w, h) {
-    // Subtle Deep Obsidian Breathing Vignette
-    const breath = 0.15 + Math.sin(Date.now() * 0.002) * 0.05;
-    const radGrad = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * 0.6);
-    radGrad.addColorStop(0, 'rgba(80, 90, 140, 0)');
-    radGrad.addColorStop(1, `rgba(5, 7, 15, ${breath})`);
-    ctx.fillStyle = radGrad;
-    ctx.fillRect(0, 0, w, h);
-  }
-
-  renderLight(ctx, w, h) {
-    // Pure Daylight Glint
-    this.sweepProgress = (this.sweepProgress + 0.002) % 1;
-    const sweepX = this.sweepProgress * w;
-    const grad = ctx.createRadialGradient(sweepX, h * 0.2, 5, sweepX, h * 0.2, 120);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 3. Audio Engine: Real Files + Web Audio Fallback
-// ═══════════════════════════════════════════════════════════════════════════
-
-class MechanicalSoundEngine {
-  constructor() {
-    this.currentProfile = 'thocky';
-    this.audioPool = {};
-    this.audioCtx = null;
-    this.unlocked = false;
-
-    this.preloadAudioFiles();
-    this.setupUnlockGestures();
-  }
-
-  preloadAudioFiles() {
-    // Preload audio elements for each profile
-    for (const [profile, urls] of Object.entries(SOUND_ASSETS)) {
-      this.audioPool[profile] = urls.map(url => {
-        const a = new Audio();
-        a.src = url;
-        a.preload = 'auto';
-        return a;
-      });
-    }
-  }
-
-  setupUnlockGestures() {
-    const unlock = () => {
-      if (this.unlocked) return;
-      this.unlocked = true;
-      this.getAudioContext();
-      // Pre-warm audio elements
-      try {
-        if (this.audioPool.clicky && this.audioPool.clicky[0]) {
-          const warm = this.audioPool.clicky[0].cloneNode(true);
-          warm.volume = 0.01;
-          warm.play().then(() => warm.pause()).catch(() => {});
-        }
-      } catch (_) {}
+    window.fkWaveKick = function () {
+      if (running) { return; }
+      running = true;
+      requestAnimationFrame(frame);
     };
 
-    ['click', 'pointerdown', 'touchstart', 'keydown'].forEach(evt => {
-      window.addEventListener(evt, unlock, { once: true, passive: true });
+    size();
+    window.addEventListener('resize', size, { passive: true });
+  }());
+
+  function press(kind) {
+    engine.play(kind);
+    if (window.fkWaveKick) { window.fkWaveKick(); }
+  }
+
+  /* =====================================================================
+     Sound toggle
+     ===================================================================== */
+  (function toggle() {
+    var btn = document.getElementById('sound-toggle');
+    var label = document.getElementById('sound-toggle-label');
+    if (!btn) { return; }
+
+    function paint() {
+      btn.setAttribute('aria-pressed', String(engine.enabled));
+      if (label) { label.textContent = engine.enabled ? 'Sound on' : 'Sound off'; }
+    }
+    paint();
+
+    btn.addEventListener('click', function () {
+      engine.setEnabled(!engine.enabled);
+      paint();
+      if (engine.enabled) { press('ui'); }
     });
-  }
+  }());
 
-  getAudioContext() {
-    if (!this.audioCtx) {
-      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtxClass) {
-        this.audioCtx = new AudioCtxClass();
+  /* =====================================================================
+     Hero typing test
+     Global keydown fires ONLY while this field has focus, so arrow keys,
+     Tab and browser shortcuts are never hijacked while reading the page.
+     ===================================================================== */
+  (function typingTest() {
+    var field = document.getElementById('test-field');
+    var count = document.getElementById('test-count');
+    if (!field) { return; }
+
+    var n = 0;
+
+    field.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) { return; }
+
+      var k = e.key;
+      var kind;
+      if (k === ' ' || k === 'Spacebar')  { kind = 'space'; }
+      else if (k === 'Enter')             { kind = 'enter'; }
+      else if (k === 'Backspace' || k === 'Delete' || k.length === 1) { kind = 'key'; }
+      else { return; } // arrows, Tab, Escape, modifiers: silent
+
+      press(kind);
+      n++;
+      if (count) { count.textContent = n + (n === 1 ? ' key' : ' keys'); }
+    });
+
+    // Clicking the surrounding well focuses the field.
+    var well = field.closest('.test__field');
+    if (well) {
+      well.addEventListener('pointerdown', function (e) {
+        if (e.target !== field) { e.preventDefault(); field.focus(); }
+      });
+    }
+  }());
+
+  /* =====================================================================
+     Switch selection — hero radios and the bench share one state
+     ===================================================================== */
+  (function switches() {
+    var radios = Array.prototype.slice.call(document.querySelectorAll('.sw'));
+    var benchBtns = Array.prototype.slice.call(document.querySelectorAll('.bench__btn'));
+
+    function select(name, audible) {
+      engine.setProfile(name);
+
+      radios.forEach(function (r) {
+        var on = r.dataset.profile === name;
+        r.classList.toggle('is-on', on);
+        r.setAttribute('aria-checked', String(on));
+        r.tabIndex = on ? 0 : -1;
+      });
+
+      benchBtns.forEach(function (b) {
+        b.parentElement.classList.toggle('is-on', b.dataset.profile === name);
+      });
+
+      if (audible) { press('key'); }
+    }
+
+    radios.forEach(function (r, i) {
+      r.addEventListener('click', function () { select(r.dataset.profile, true); });
+      // Arrow-key navigation within the radio group
+      r.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
+              : e.key === 'ArrowLeft'  || e.key === 'ArrowUp'   ? -1 : 0;
+        if (!d) { return; }
+        e.preventDefault();
+        var next = radios[(i + d + radios.length) % radios.length];
+        next.focus();
+        select(next.dataset.profile, true);
+      });
+    });
+
+    benchBtns.forEach(function (b) {
+      b.addEventListener('click', function () { select(b.dataset.profile, true); });
+    });
+
+    select(engine.profile, false);
+  }());
+
+  /* =====================================================================
+     Playable pad
+     ===================================================================== */
+  (function pad() {
+    var keys = Array.prototype.slice.call(document.querySelectorAll('.kc'));
+    keys.forEach(function (k) {
+      function hit() {
+        k.classList.add('is-down');
+        press(k.dataset.key === 'SPACE' ? 'space' : 'key');
+        setTimeout(function () { k.classList.remove('is-down'); }, 110);
       }
-    }
-    if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
-    }
-    return this.audioCtx;
-  }
+      k.addEventListener('pointerdown', hit);
+      // Space/Enter already fire click on a <button>; avoid doubling with pointerdown.
+      k.addEventListener('keydown', function (e) {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hit(); }
+      });
+    });
+  }());
 
-  playKey(keyName = 'CHAR', profile = this.currentProfile) {
-    const pool = this.audioPool[profile];
-    if (pool && pool.length > 0) {
-      let chosenAudio;
-      if (keyName === 'SPACE') {
-        chosenAudio = pool[pool.length - 1]; // Dedicated space or last sound
+  /* =====================================================================
+     02 Layout stage
+     ===================================================================== */
+  (function layouts() {
+    var SHOTS = 'assets/screenshots/v3-';
+    var LAYOUTS = {
+      tablet: {
+        img: SHOTS + 'tablet-dark.webp',
+        alt: 'Tablet layout: five full rows with Tab, Caps, Enter and both Shift keys reaching the screen edges.',
+        rows: '5', pad: 'None', use: 'Typing on a touchscreen',
+        desc: 'The full keyboard you know from Windows tablets, edge to edge. Numbers, symbols and arrows stay on screen, and Fn turns the number row into F1–F12.'
+      },
+      touch: {
+        img: SHOTS + 'touch.webp',
+        alt: 'Touch layout: four rows of very large keys with word suggestions above them.',
+        rows: '4', pad: 'None', use: 'Thumbs and small screens',
+        desc: 'Fewer, larger keys with word suggestions on top. Slide along the space bar to move the cursor, hold a letter for its accents, or split the keyboard for two thumbs.'
+      },
+      desktop: {
+        img: SHOTS + 'desktop-dark.webp',
+        alt: 'Desktop layout: six rows including the F1–F12 function row, a full numeric keypad and arrow keys.',
+        rows: '6', pad: 'Full', use: 'Large displays',
+        desc: 'Everything at once: function row, number row, letters, numeric keypad, arrows and the system modifiers.'
+      },
+      compact: {
+        img: SHOTS + 'compact.webp',
+        alt: 'Compact layout: the numeric keypad removed and the remaining keys widened across the panel.',
+        rows: '6', pad: 'None', use: 'Laptops',
+        desc: 'The keypad comes off and the remaining keys take the width back, so each one gets a larger target.'
+      },
+      numpad: {
+        img: SHOTS + 'numpad.webp',
+        alt: 'Numpad layout: a calculation pad with arithmetic keys, a double-zero key and a decimal point.',
+        rows: '6', pad: 'Only', use: 'Spreadsheets and figures',
+        desc: 'Just the calculation pad, with a double-zero key for long sessions of entering figures.'
+      }
+    };
+
+    var segs = Array.prototype.slice.call(document.querySelectorAll('.seg'));
+    var view = document.getElementById('panel-layout');
+    var img  = document.getElementById('layout-img');
+    var rows = document.getElementById('m-rows');
+    var mpad = document.getElementById('m-pad');
+    var mfor = document.getElementById('m-for');
+    var desc = document.getElementById('layout-desc');
+    if (!segs.length || !img) { return; }
+
+    function show(name, btn) {
+      var L = LAYOUTS[name];
+      if (!L) { return; }
+
+      segs.forEach(function (s) {
+        var on = s === btn;
+        s.classList.toggle('is-on', on);
+        s.setAttribute('aria-selected', String(on));
+        s.tabIndex = on ? 0 : -1;
+      });
+      if (view) { view.setAttribute('aria-labelledby', btn.id); }
+
+      var swap = function () {
+        img.src = L.img;
+        img.alt = L.alt;
+        if (rows) { rows.textContent = L.rows; }
+        if (mpad) { mpad.textContent = L.pad; }
+        if (mfor) { mfor.textContent = L.use; }
+        if (desc) { desc.textContent = L.desc; }
+        if (view) { view.classList.remove('is-swapping'); }
+      };
+
+      if (view && !reduceMotion.matches) {
+        view.classList.add('is-swapping');
+        setTimeout(swap, 130);
       } else {
-        const randIndex = Math.floor(Math.random() * (pool.length - 1));
-        chosenAudio = pool[randIndex] || pool[0];
+        swap();
       }
-
-      if (chosenAudio && chosenAudio.src) {
-        try {
-          const inst = chosenAudio.cloneNode(true);
-          inst.volume = 0.85;
-          inst.play().catch(() => {
-            this.playSynthesizedFallback(profile);
-          });
-          return;
-        } catch (_) {}
-      }
+      press('ui');
     }
 
-    // Fallback if audio files unavailable
-    this.playSynthesizedFallback(profile);
-  }
-
-  playSynthesizedFallback(profile) {
-    try {
-      const ctx = this.getAudioContext();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-
-      switch (profile) {
-        case 'thocky':
-          this.synthThock(ctx, now);
-          break;
-        case 'clicky':
-          this.synthClicky(ctx, now);
-          break;
-        case 'tactile':
-          this.synthTactile(ctx, now);
-          break;
-        case 'futuristic':
-          this.synthFuturistic(ctx, now);
-          break;
-        default:
-          this.synthClicky(ctx, now);
-      }
-    } catch (e) {
-      console.warn('Audio fallback note:', e);
-    }
-  }
-
-  synthThock(ctx, now) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(155, now);
-    osc.frequency.exponentialRampToValueAtTime(50, now + 0.05);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(360, now);
-    filter.frequency.exponentialRampToValueAtTime(90, now + 0.06);
-
-    gain.gain.setValueAtTime(0.7, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.075);
-    this.synthNoise(ctx, now, 0.04, 300, 0.35);
-  }
-
-  synthClicky(ctx, now) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(2600, now);
-    osc.frequency.exponentialRampToValueAtTime(1600, now + 0.015);
-
-    gain.gain.setValueAtTime(0.45, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.022);
-    this.synthNoise(ctx, now, 0.02, 2200, 0.3);
-  }
-
-  synthTactile(ctx, now) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(210, now);
-    osc.frequency.exponentialRampToValueAtTime(80, now + 0.04);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(550, now);
-
-    gain.gain.setValueAtTime(0.5, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.05);
-    this.synthNoise(ctx, now, 0.03, 650, 0.25);
-  }
-
-  synthFuturistic(ctx, now) {
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(840, now);
-    osc1.frequency.exponentialRampToValueAtTime(420, now + 0.04);
-
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(1260, now);
-    osc2.frequency.exponentialRampToValueAtTime(630, now + 0.04);
-
-    gain.gain.setValueAtTime(0.3, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + 0.05);
-    osc2.stop(now + 0.05);
-  }
-
-  synthNoise(ctx, now, duration, cutoff, volume) {
-    // Crucial: Web Audio requires integer frame counts
-    const bufferSize = Math.floor(ctx.sampleRate * duration);
-    if (bufferSize <= 0) return;
-
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(cutoff, now);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    noise.start(now);
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 4. Page Initialization & Controller
-// ═══════════════════════════════════════════════════════════════════════════
-
-document.addEventListener('DOMContentLoaded', () => {
-  const soundEngine = new MechanicalSoundEngine();
-  const animator = new ThemeCanvasAnimator('theme-animation-canvas');
-
-  initThemeSwitcher(soundEngine, animator);
-  initSoundBoard(soundEngine, animator);
-  initPhysicalTypingListener(soundEngine);
-  initUIButtonClicks(soundEngine);
-});
-
-function initThemeSwitcher(soundEngine, animator) {
-  const tabs = document.querySelectorAll('.theme-tab');
-  const previewImg = document.getElementById('hero-preview-img');
-  const captionText = document.getElementById('preview-caption-text');
-  const previewWrapper = document.querySelector('.hero-preview-wrapper');
-
-  if (!previewImg || tabs.length === 0) return;
-
-  const themeKeys = Object.keys(THEMES);
-  let currentIndex = 0;
-  let autoCycleTimer = null;
-  let isHovered = false;
-
-  function switchTheme(themeKey, isManual = false) {
-    if (!THEMES[themeKey]) return;
-
-    tabs.forEach(t => t.classList.toggle('active', t.dataset.theme === themeKey));
-    animator.setTheme(themeKey);
-
-    previewImg.style.opacity = '0.2';
-    previewImg.style.transform = 'scale(0.99)';
-
-    setTimeout(() => {
-      previewImg.src = THEMES[themeKey].image;
-      if (captionText) {
-        captionText.textContent = `${THEMES[themeKey].name} Theme — ${THEMES[themeKey].desc}`;
-      }
-      previewImg.style.opacity = '1';
-      previewImg.style.transform = 'scale(1)';
-    }, 120);
-
-    currentIndex = themeKeys.indexOf(themeKey);
-    if (isManual) {
-      soundEngine.playKey('CLICK');
-    }
-  }
-
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      switchTheme(tab.dataset.theme, true);
-    });
-  });
-
-  // Canvas click trigger particle spark
-  if (animator.canvas) {
-    animator.canvas.addEventListener('pointerdown', (e) => {
-      const rect = animator.canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      animator.triggerSpark(x, y);
-      soundEngine.playKey('CLICK');
-    });
-  }
-
-  // Auto-cycle carousel every 4.8 seconds
-  function startAutoCycle() {
-    stopAutoCycle();
-    autoCycleTimer = setInterval(() => {
-      if (!isHovered) {
-        currentIndex = (currentIndex + 1) % themeKeys.length;
-        switchTheme(themeKeys[currentIndex], false);
-      }
-    }, 4800);
-  }
-
-  function stopAutoCycle() {
-    if (autoCycleTimer) clearInterval(autoCycleTimer);
-  }
-
-  if (previewWrapper) {
-    previewWrapper.addEventListener('mouseenter', () => { isHovered = true; });
-    previewWrapper.addEventListener('mouseleave', () => { isHovered = false; });
-  }
-
-  startAutoCycle();
-}
-
-function initSoundBoard(soundEngine, animator) {
-  // Sound profile chips
-  const chips = document.querySelectorAll('.profile-chip');
-  chips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      chips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      soundEngine.currentProfile = chip.dataset.profile;
-      soundEngine.playKey('CLICK');
-    });
-  });
-
-  // Interactive keyboard key caps
-  const keys = document.querySelectorAll('.key-cap');
-  keys.forEach(key => {
-    const trigger = (e) => {
-      if (e) e.preventDefault();
-      key.classList.add('pressed');
-      const keyName = key.dataset.key || 'CHAR';
-      soundEngine.playKey(keyName);
-
-      if (animator && animator.canvas) {
-        const rect = animator.canvas.getBoundingClientRect();
-        animator.triggerSpark(rect.width / 2 + (Math.random() - 0.5) * 120, rect.height * 0.7);
-      }
-
-      setTimeout(() => key.classList.remove('pressed'), 110);
-    };
-
-    key.addEventListener('mousedown', trigger);
-    key.addEventListener('touchstart', trigger, { passive: false });
-  });
-}
-
-function initPhysicalTypingListener(soundEngine) {
-  window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-
-    const char = e.key.toUpperCase();
-    const keyEl = (char === ' ')
-      ? document.querySelector('.key-cap[data-key="SPACE"]')
-      : (document.querySelector(`.key-cap[data-key="${char}"]`) || document.querySelector('.key-cap[data-key="SPACE"]'));
-
-    if (keyEl) {
-      keyEl.classList.add('pressed');
-      setTimeout(() => keyEl.classList.remove('pressed'), 110);
-    }
-
-    soundEngine.playKey(char === ' ' ? 'SPACE' : 'CHAR');
-  });
-}
-
-function initUIButtonClicks(soundEngine) {
-  // Give subtle mechanical tactile feedback to every interactive button on the page
-  const selectors = ['.btn', '.layout-tab', '.preview-theme-selector button', '.nav-link', '.faq-item summary'];
-  selectors.forEach(sel => {
-    document.querySelectorAll(sel).forEach(el => {
-      el.addEventListener('click', () => {
-        soundEngine.playKey('CLICK');
+    segs.forEach(function (s, i) {
+      s.addEventListener('click', function () { show(s.dataset.layout, s); });
+      s.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) { return; }
+        e.preventDefault();
+        var next = segs[(i + d + segs.length) % segs.length];
+        next.focus();
+        show(next.dataset.layout, next);
       });
     });
+  }());
+
+  /* =====================================================================
+     Rail scrollspy + stuck masthead
+     ===================================================================== */
+  (function spy() {
+    var links = Array.prototype.slice.call(document.querySelectorAll('.rail a'));
+    var mast = document.getElementById('masthead');
+
+    if (links.length && 'IntersectionObserver' in window) {
+      var byId = {};
+      links.forEach(function (a) { byId[a.dataset.rail] = a; });
+
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) { return; }
+          links.forEach(function (a) { a.classList.remove('is-here'); });
+          var hit = byId[en.target.id];
+          if (hit) { hit.classList.add('is-here'); }
+        });
+      }, { rootMargin: '-45% 0px -50% 0px' });
+
+      Object.keys(byId).forEach(function (id) {
+        var sec = document.getElementById(id);
+        if (sec) { io.observe(sec); }
+      });
+    }
+
+    if (mast) {
+      var onScroll = function () {
+        mast.classList.toggle('is-stuck', window.scrollY > 8);
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
+  }());
+
+  /* =====================================================================
+     Hero load reveal — the page's only non-user-triggered motion
+     ===================================================================== */
+  (function reveal() {
+    var hero = document.querySelector('.hero');
+    if (!hero) { return; }
+
+    var items = hero.querySelectorAll('[data-r]');
+    Array.prototype.forEach.call(items, function (el) {
+      el.style.setProperty('--i', el.dataset.r);
+    });
+
+    if (reduceMotion.matches) { hero.classList.add('is-in'); return; }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { hero.classList.add('is-in'); });
+    });
+  }());
+
+  /* =====================================================================
+     Prime the audio graph on the first real gesture (autoplay policy)
+     ===================================================================== */
+  ['pointerdown', 'keydown'].forEach(function (evt) {
+    window.addEventListener(evt, function boot() {
+      engine.boot();
+    }, { once: true, passive: true });
   });
-}
+
+}());

@@ -1,251 +1,96 @@
 #!/bin/bash
+# Builds the universal Release app and packs it into build/FloatingKeyboard.dmg.
+#
+#   ./create-dmg.sh              build, then pack
+#   ./create-dmg.sh path/to.app  pack an app that is already built
+#
+# SIGN_IDENTITY picks the signature. The default "-" is an ad-hoc one: no name or email in the
+# download, but macOS asks for "Open Anyway" once. With an Apple "Developer ID Application"
+# certificate and notarization that step disappears.
+set -euo pipefail
+cd "$(dirname "$0")"
 
-# FloatingKeyboard DMG Creator - Release Version
-# Creates a professional, distributable DMG package ready for sale
+NAME=FloatingKeyboard
+OUT="$PWD/build/$NAME.dmg"
+SIGN="${SIGN_IDENTITY:--}"
+WORK=$(mktemp -d)
+DEVICE=
+cleanup() { [ -z "$DEVICE" ] || hdiutil detach "$DEVICE" -force -quiet || true; rm -rf "$WORK"; }
+trap cleanup EXIT
 
-set -e
-
-VERSION="2.0.0"
-APP_NAME="FloatingKeyboard"
-DMG_NAME="${APP_NAME}-${VERSION}.dmg"
-VOLUME_NAME="${APP_NAME} ${VERSION}"
-TEMP_DMG="temp.dmg"
-
-echo "🔨 Building FloatingKeyboard (Release)..."
-xcodebuild -project FloatingKeyboard.xcodeproj \
-           -scheme FloatingKeyboard \
-           -configuration Release \
-           clean build \
-           CODE_SIGN_IDENTITY="-" \
-           CODE_SIGN_STYLE=Manual
-
-# Find the Release build
-BUILD_DIR="$HOME/Library/Developer/Xcode/DerivedData/FloatingKeyboard-gznzvvrwyuzwwhehvcaapmusnepf/Build/Products/Release"
-
-# Check if build succeeded
-if [ ! -d "${BUILD_DIR}/${APP_NAME}.app" ]; then
-    echo "❌ Build failed - app not found at ${BUILD_DIR}"
-    exit 1
+APP="${1:-}"
+if [ -z "$APP" ]; then
+    echo "Building…"
+    xcodebuild -project $NAME.xcodeproj -scheme $NAME -configuration Release -destination 'generic/platform=macOS' \
+        -derivedDataPath build/Release ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+        CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= -quiet build
+    APP="build/Release/Build/Products/Release/$NAME.app"
 fi
 
-echo "✅ Build successful!"
-echo ""
-echo "📦 Creating professional DMG package..."
+echo "Packing…"
+mkdir -p "$WORK/disk/.background" build
+ditto "$APP" "$WORK/disk/$NAME.app"
+xattr -cr "$WORK/disk/$NAME.app"
+codesign --force --sign "$SIGN" --entitlements $NAME/$NAME.entitlements "$WORK/disk/$NAME.app"
+codesign --verify --deep --strict "$WORK/disk/$NAME.app"
+ln -s /Applications "$WORK/disk/Applications"
+swift tools/make-dmg-background.swift "$WORK/disk/.background/background.tiff"
+cp "$APP/Contents/Resources/AppIcon.icns" "$WORK/disk/.VolumeIcon.icns"
 
-# Remove old DMG if exists
-rm -f "${DMG_NAME}" "${TEMP_DMG}"
+[ ! -e "/Volumes/$NAME" ] || { echo "Eject the $NAME disk first."; exit 1; }
+hdiutil create -quiet -srcfolder "$WORK/disk" -volname $NAME -fs HFS+ -format UDRW "$WORK/rw.dmg"
+DEVICE=$(hdiutil attach -readwrite -noverify -noautoopen "$WORK/rw.dmg" | awk '/^\/dev\// { print $1; exit }')
+SetFile -a C "/Volumes/$NAME"
 
-# Create temporary DMG (larger size for professional package)
-hdiutil create -size 100m -fs HFS+ -volname "${VOLUME_NAME}" "${TEMP_DMG}"
-
-# Mount it
-echo "📂 Mounting DMG..."
-MOUNT_DIR=$(hdiutil attach "${TEMP_DMG}" | grep "/Volumes/${VOLUME_NAME}" | awk '{print $3}')
-
-if [ -z "$MOUNT_DIR" ]; then
-    echo "❌ Failed to mount DMG"
-    exit 1
-fi
-
-echo "📋 Copying files to DMG..."
-
-# Copy app
-cp -R "${BUILD_DIR}/${APP_NAME}.app" "${MOUNT_DIR}/"
-
-# Create Applications symlink for easy installation
-ln -s /Applications "${MOUNT_DIR}/Applications"
-
-# Copy README
-cp README.md "${MOUNT_DIR}/README.md"
-
-# Copy LICENSE
-cp LICENSE "${MOUNT_DIR}/LICENSE.txt"
-
-# Create professional installation instructions
-cat > "${MOUNT_DIR}/INSTALL.txt" << 'EOF'
-╔══════════════════════════════════════════════════════════════╗
-║          FloatingKeyboard v2.0.0 - Installation              ║
-╚══════════════════════════════════════════════════════════════╝
-
-Thank you for purchasing FloatingKeyboard!
-
-INSTALLATION STEPS:
-═══════════════════
-
-1. Drag "FloatingKeyboard.app" to the "Applications" folder
-2. Launch FloatingKeyboard from Applications
-3. Grant Accessibility permissions when prompted:
-   → System Settings → Privacy & Security → Accessibility
-   → Enable FloatingKeyboard
-4. Click the keyboard icon (⌨️) in the menu bar
-5. Select "Show Keyboard"
-
-WHAT'S NEW IN v2.0.0:
-═══════════════════════
-
-✨ Display Rotation Button (🔄)
-   • Toggle 180° rotation on supported displays
-   • Located on bottom row between ⌘ and 😊
-
-✨ Improved Ergonomics
-   • 26% taller keys for better comfort
-   • Enhanced spacing (20% horizontal, 50% vertical)
-   • Larger, more readable fonts (11-24pt)
-
-✨ Enhanced Sound System
-   • All sound profiles working perfectly
-   • Clicky, Thocky, and Futuristic sounds
-   • Improved volume and clarity
-
-✨ Smoother Experience
-   • Spring-based animations
-   • Better visual feedback
-   • Enhanced performance
-
-FEATURES:
-═════════
-
-• Full QWERTY keyboard + numpad layout
-• 5 beautiful themes (Glass, Neon, Fire, Thunder, Manolo)
-• Sound profiles with realistic keyboard sounds
-• Clipboard history with search
-• System controls (volume, brightness, dock)
-• Auto-show in text fields
-• Tablet mode for bottom positioning
-• Internal keyboard suppression
-
-SUPPORT:
-════════
-
-For help and documentation, see README.md
-
-Display Rotation Note:
-• Works on external displays that support rotation
-• Internal laptop displays typically don't support rotation
-  (this is a hardware limitation, not a software issue)
-
-SYSTEM REQUIREMENTS:
-════════════════════
-
-• macOS 15.0 or later
-• Apple Silicon or Intel Mac
-• Accessibility permissions required
-
-═══════════════════════════════════════════════════════════════
-
-Enjoy your FloatingKeyboard!
-
-For questions or support, please refer to the documentation.
-
-═══════════════════════════════════════════════════════════════
+# Finder stores the window's size, icon places and background on the disk itself.
+osascript <<EOF
+with timeout of 60 seconds
+tell application "Finder"
+    tell disk "$NAME"
+        open
+        set w to container window
+        set current view of w to icon view
+        set toolbar visible of w to false
+        set statusbar visible of w to false
+        set pathbar visible of w to false
+        set bounds of w to {300, 160, 960, 644}
+        set o to icon view options of w
+        set arrangement of o to not arranged
+        set icon size of o to 128
+        set text size of o to 13
+        set background picture of o to file ".background:background.tiff"
+        set position of item "$NAME.app" of w to {180, 178}
+        set position of item "Applications" of w to {480, 178}
+        update without registering applications
+        delay 2
+        close
+    end tell
+end tell
+end timeout
 EOF
+sync
+hdiutil detach "$DEVICE" -quiet
+DEVICE=
 
-# Create a quick start guide
-cat > "${MOUNT_DIR}/QUICK_START.txt" << 'EOF'
-╔══════════════════════════════════════════════════════════════╗
-║              FloatingKeyboard - Quick Start                  ║
-╚══════════════════════════════════════════════════════════════╝
-
-FIRST TIME SETUP:
-═════════════════
-
-1. Install the app (drag to Applications)
-2. Launch FloatingKeyboard
-3. Grant Accessibility permissions
-4. Done! Click the menu bar icon to show keyboard
-
-KEYBOARD SHORTCUTS:
-═══════════════════
-
-Show/Hide:  Click menu bar icon (⌨️)
-Swipe Down: Hide keyboard
-Emoji:      Click 😊 button
-Rotate:     Click 🔄 button (on supported displays)
-
-KEYBOARD LAYOUT:
-════════════════
-
-Bottom Row Special Buttons:
-[esc] [ctrl] [opt] [⌘] [space] [⌘] [🔄] [😊] [←] [↓] [↑] [→]
-                                    ↑    ↑
-                              Rotate  Emoji
-
-THEMES:
-═══════
-
-• Glass - Classic frosted glass (default)
-• Neon - Cyberpunk neon glow
-• Fire - Animated flames
-• Thunder - Lightning effects
-• Manolo - Special shockwave effects
-
-Access themes via Settings (⚙️ icon)
-
-SOUND PROFILES:
-═══════════════
-
-• Clicky - Sharp, tactile clicks
-• Thocky - Deep, satisfying thocks
-• Futuristic - Sci-fi beeps
-• Silent - No sound
-
-TIPS:
-═════
-
-• Adjust opacity with the slider in toolbar
-• Use tablet mode for bottom positioning
-• Enable auto-show for automatic appearance
-• Suppress internal keyboard if using as primary
-
-═══════════════════════════════════════════════════════════════
-
-For complete documentation, see README.md
-
-═══════════════════════════════════════════════════════════════
+# Finder stores a window size only if it is given one, but then stores its own default. Correct it.
+DEVICE=$(hdiutil attach -readwrite -noverify -nobrowse -mountpoint "$WORK/mnt" "$WORK/rw.dmg" | awk '/^\/dev\// { print $1; exit }')
+python3 -I - "$WORK/mnt/.DS_Store" <<'EOF'
+import re, sys
+path = sys.argv[1]
+data = open(path, "rb").read()
+def resized(old):
+    new = b"{{240, 220}, {660, 484}}"
+    if len(new) > len(old[0]): sys.exit("The stored window size is in an unexpected form.")
+    return new.ljust(len(old[0]))
+data, count = re.subn(rb"\{\{\d+, \d+\}, \{\d+, \d+\}\}", resized, data)
+if not count: sys.exit("Finder did not save the window layout.")
+open(path, "wb").write(data)
 EOF
+rm -rf "$WORK/mnt/.fseventsd"
+hdiutil detach "$DEVICE" -quiet
+DEVICE=
 
-echo "🎨 Finalizing DMG..."
-
-# Set custom icon positions (if possible)
-# This would require AppleScript or additional tools
-
-# Unmount
-hdiutil detach "${MOUNT_DIR}" -quiet
-
-echo "🗜️  Compressing DMG..."
-
-# Convert to compressed, read-only DMG
-hdiutil convert "${TEMP_DMG}" -format UDZO -o "${DMG_NAME}" -quiet
-
-# Remove temp DMG
-rm -f "${TEMP_DMG}"
-
-# Get DMG info
-DMG_SIZE=$(du -h "${DMG_NAME}" | awk '{print $1}')
-DMG_PATH=$(pwd)/${DMG_NAME}
-
-echo ""
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║                  ✅ DMG CREATED SUCCESSFULLY!                 ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
-echo ""
-echo "📦 File: ${DMG_NAME}"
-echo "💾 Size: ${DMG_SIZE}"
-echo "📍 Path: ${DMG_PATH}"
-echo ""
-echo "🚀 READY FOR DISTRIBUTION!"
-echo ""
-echo "This DMG includes:"
-echo "  ✓ Release build (optimized)"
-echo "  ✓ Installation instructions"
-echo "  ✓ Quick start guide"
-echo "  ✓ Complete documentation"
-echo "  ✓ License file"
-echo "  ✓ Applications folder shortcut"
-echo ""
-echo "Next steps for selling:"
-echo "  1. Test the DMG on a clean Mac"
-echo "  2. Consider code signing for distribution"
-echo "  3. Notarize with Apple (for Gatekeeper)"
-echo "  4. Upload to your sales platform"
-echo ""
+hdiutil convert -quiet -ov "$WORK/rw.dmg" -format ULMO -o "$OUT"
+hdiutil verify -quiet "$OUT"
+echo "$OUT  $(du -h "$OUT" | cut -f1)"
+shasum -a 256 "$OUT"

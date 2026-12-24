@@ -1,393 +1,449 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FloatingKeyboard — The Next-Level Floating Keyboard for macOS & Touchscreen</title>
-  <meta name="description" content="Next-level floating on-screen keyboard for macOS and Touchscreen Hackintosh. Features polyphonic mechanical switch sounds, zero focus steal, sticky modifiers, and position locking.">
-  <meta property="og:title" content="FloatingKeyboard for macOS">
-  <meta property="og:description" content="The ultimate floating touch keyboard with mechanical switches, zero focus stealing, and safari-style pills.">
-  <meta property="og:image" content="assets/screenshots/keyboard-desktop-neon.png">
-  <meta property="og:type" content="website">
-  
-  <link rel="stylesheet" href="styles.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%230A84FF%22/><text y=%2268%22 x=%2250%22 font-size=%2258%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22 font-weight=%22bold%22>⌨️</text></svg>">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloatingKeyboard — an on-screen keyboard you can actually work on</title>
+<meta name="description" content="An on-screen keyboard for macOS and touchscreen Hackintosh. Large tablet keys, windows that move out of the way, and it opens when you tap a text field. Free, for macOS 15 and later.">
+
+<meta property="og:title" content="FloatingKeyboard — an on-screen keyboard you can actually work on">
+<meta property="og:description" content="Large tablet keys, windows that move out of the way, and it opens when you tap a text field. Free for macOS 15 and later.">
+<meta property="og:image" content="https://tech-x.co.tz/keyboard/assets/screenshots/v3-share.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1A1815">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=3.0.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231A1815%22/><rect x=%226%22 y=%227%22 width=%2220%22 height=%2216%22 rx=%224%22 fill=%22%23FF8F1F%22/><rect x=%229%22 y=%2210%22 width=%2214%22 height=%228%22 rx=%222%22 fill=%22%231A1815%22/></svg>">
 </head>
 <body>
 
-  <!-- Ambient Glow Background Orbs -->
-  <div class="bg-glow-container">
-    <div class="glow-orb glow-orb-1"></div>
-    <div class="glow-orb glow-orb-2"></div>
-    <div class="glow-orb glow-orb-3"></div>
-  </div>
+<a class="skip" href="#main">Skip to content</a>
 
-  <!-- Navigation Bar -->
-  <header class="navbar">
-    <div class="nav-container">
-      <a href="#" class="brand">
-        <div class="brand-icon">
-          <svg viewBox="0 0 24 24">
-            <path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/>
-          </svg>
-        </div>
-        <span class="brand-name">FloatingKeyboard</span>
-      </a>
+<!-- ── Masthead ───────────────────────────────────────────────────────── -->
+<header class="masthead" id="masthead">
+  <div class="masthead__in">
+    <a class="wordmark" href="#top">
+      <svg class="wordmark__cap" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="4.5" width="29" height="23" rx="6" class="cap-body"/>
+        <rect x="5.5" y="8" width="21" height="13" rx="3.5" class="cap-face"/>
+        <path d="M17.6 10.4l-4.4 5.6h2.8l-1.2 4.2 4.6-5.9h-2.9z" class="cap-bolt"/>
+      </svg>
+      <span>FloatingKeyboard</span>
+    </a>
 
-      <ul class="nav-links">
-        <li><a href="#overview">Overview</a></li>
-        <li><a href="#sounds">Mechanical Sounds</a></li>
-        <li><a href="#layouts">Layouts</a></li>
-        <li><a href="#themes">Themes</a></li>
-        <li><a href="#touchscreen">Touch & Ergonomics</a></li>
-        <li><a href="#download">Download</a></li>
-      </ul>
+    <nav class="masthead__nav" aria-label="Sections">
+      <a href="#sound">Sound</a>
+      <a href="#layouts">Layouts</a>
+      <a href="#finishes">Finishes</a>
+      <a href="#touch">Touch</a>
+      <a href="#install">Install</a>
+    </nav>
 
-      <div class="nav-cta">
-        <a href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg" class="btn btn-primary" download>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          Download .DMG
-        </a>
-      </div>
+    <div class="masthead__end">
+      <button type="button" class="soundtoggle" id="sound-toggle" aria-pressed="true">
+        <svg class="soundtoggle__on" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <path d="M4 8h3l4-3.5v11L7 12H4z"/>
+          <path d="M13.4 6.6a4.8 4.8 0 010 6.8M15.8 4.2a8.2 8.2 0 010 11.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <svg class="soundtoggle__off" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <path d="M4 8h3l4-3.5v11L7 12H4z"/>
+          <path d="M13.6 7.6l4.8 4.8M18.4 7.6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        <span class="soundtoggle__label" id="sound-toggle-label">Sound on</span>
+      </button>
+      <a class="btn btn--amber" href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg" download>Download</a>
     </div>
-  </header>
+  </div>
+</header>
 
-  <!-- Hero Section -->
-  <main>
-    <section class="hero" id="overview">
-      <div class="hero-pill">
-        <span class="hero-pill-badge">v2.0 Release</span>
-        <span>Engineered for Touchscreen Hackintosh & Mac</span>
-      </div>
+<!-- ── Section rail (scrollspy) ───────────────────────────────────────── -->
+<nav class="rail" aria-label="Page progress">
+  <ol>
+    <li><a href="#sound"    data-rail="sound"><i>01</i><span>Sound</span></a></li>
+    <li><a href="#layouts"  data-rail="layouts"><i>02</i><span>Layouts</span></a></li>
+    <li><a href="#finishes" data-rail="finishes"><i>03</i><span>Finishes</span></a></li>
+    <li><a href="#touch"    data-rail="touch"><i>04</i><span>Touch</span></a></li>
+    <li><a href="#install"  data-rail="install"><i>05</i><span>Install</span></a></li>
+  </ol>
+</nav>
 
-      <h1 class="hero-title">
-        The Next-Level Touch Keyboard<br>
-        <span class="gradient-text">for macOS & Hackintosh.</span>
-      </h1>
+<main id="main">
 
-      <p class="hero-subtitle">
-        Never steals window focus. Features polyphonic mechanical switch acoustic feedback, Safari-style layout pills, sticky modifier combos, and locked-position typing.
+<!-- ── Hero ───────────────────────────────────────────────────────────── -->
+<section class="hero" id="top">
+  <div class="hero__grid">
+
+    <p class="hero__flag" data-r="1">
+      <span class="hero__ver">3.0</span>
+      For macOS&nbsp;15+ and touchscreen Hackintosh
+    </p>
+
+    <h1 class="hero__h" data-r="2">
+      An on-screen keyboard<br>
+      you can actually work on.
+    </h1>
+
+    <div class="hero__col" data-r="3">
+      <p class="hero__lede">
+        Tap a text field and the keyboard slides up. In Tablet Mode the keys run from one
+        edge of the screen to the other, and your windows move up to make room, then go
+        back when you finish. It never takes focus from the app you're typing in, and
+        every key has real mechanical switch sound.
       </p>
 
-      <div class="hero-actions">
-        <a href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg" class="btn btn-primary btn-large" download>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          Download for macOS (1.7 MB)
+      <div class="hero__act">
+        <a class="btn btn--amber btn--lg" href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg" download>
+          Download for macOS
+          <em>5.8 MB · .dmg</em>
         </a>
-        <a href="#sounds" class="btn btn-secondary btn-large">
-          Try Sound Engine
-        </a>
+        <a class="btn btn--ghost btn--lg" href="#touch">How it works</a>
       </div>
 
-      <div class="hero-meta">
-        <span><svg width="13" height="13" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> macOS 14+ (Sonoma & Sequoia)</span>
-        <span><svg width="13" height="13" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> Apple Silicon & Intel Universal</span>
-        <span><svg width="13" height="13" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> Non-Activating Focus Guard</span>
-      </div>
-
-      <!-- Live Interactive Showcase -->
-      <div class="hero-preview-wrapper" id="themes">
-        <div class="preview-topbar">
-          <div class="mac-traffic-lights">
-            <div class="mac-light light-close"></div>
-            <div class="mac-light light-min"></div>
-            <div class="mac-light light-max"></div>
-          </div>
-
-          <div class="preview-theme-selector">
-            <button class="theme-tab active" data-theme="glass">Glass</button>
-            <button class="theme-tab" data-theme="neon">Neon</button>
-            <button class="theme-tab" data-theme="fire">Fire</button>
-            <button class="theme-tab" data-theme="thunder">Thunder</button>
-            <button class="theme-tab" data-theme="dark">Dark</button>
-            <button class="theme-tab" data-theme="light">Light</button>
-            <button class="theme-tab" data-theme="manolo">Manolo</button>
-          </div>
-        </div>
-
-        <div class="preview-screen-container">
-          <img id="hero-preview-img" class="preview-image" src="assets/screenshots/keyboard-desktop-glass.png" alt="FloatingKeyboard Live Real Screenshot">
-          <canvas id="theme-animation-canvas"></canvas>
-        </div>
-
-        <div class="preview-caption">
-          <span id="preview-caption-text">Glass Theme — Classic frosted ultra-thin translucent glass with subtle refraction and dark system keycaps.</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Mechanical Sound Board -->
-    <section class="section" id="sounds">
-      <div class="section-header">
-        <div class="section-eyebrow">Acoustic Feedback</div>
-        <h2 class="section-title">Polyphonic Mechanical Switches.</h2>
-        <p class="section-subtitle">
-          Touchscreens don't have physical travel, so we built an eighteen-player sound engine with real mechanical switch profiles. Test the acoustic profiles right now in your browser:
-        </p>
-      </div>
-
-      <div class="sound-board-card">
-        <div class="sound-profile-selector">
-          <button class="profile-chip active" data-profile="thocky">
-            <span class="profile-chip-dot" style="color: #64D2FF;"></span>
-            Holy Panda (Thocky)
-          </button>
-          <button class="profile-chip" data-profile="clicky">
-            <span class="profile-chip-dot" style="color: #0A84FF;"></span>
-            Cherry MX Blue (Clicky)
-          </button>
-          <button class="profile-chip" data-profile="tactile">
-            <span class="profile-chip-dot" style="color: #FF9F0A;"></span>
-            Cherry MX Brown (Tactile)
-          </button>
-          <button class="profile-chip" data-profile="futuristic">
-            <span class="profile-chip-dot" style="color: #BF5AF2;"></span>
-            Futuristic Synth
-          </button>
-        </div>
-
-        <!-- Tactile Key Caps Grid -->
-        <div class="keys-demo-grid">
-          <div class="key-cap" data-key="Q">Q<span class="key-cap-sub">#1</span></div>
-          <div class="key-cap" data-key="W">W<span class="key-cap-sub">#2</span></div>
-          <div class="key-cap" data-key="E">E<span class="key-cap-sub">#3</span></div>
-          <div class="key-cap" data-key="R">R<span class="key-cap-sub">#4</span></div>
-          <div class="key-cap" data-key="T">T<span class="key-cap-sub">#5</span></div>
-          <div class="key-cap" data-key="Y">Y<span class="key-cap-sub">#6</span></div>
-          <div class="key-cap" data-key="U">U<span class="key-cap-sub">#7</span></div>
-          <div class="key-cap" data-key="CMD">⌘<span class="key-cap-sub">cmd</span></div>
-          <div class="key-cap" data-key="SPACE" style="grid-column: span 2;">SPACE<span class="key-cap-sub">thock</span></div>
-        </div>
-
-        <p class="sound-instruction">
-          👆 Click or tap any key above, or type on your physical keyboard to hear the real-time synthesized acoustic profiles!
-        </p>
-      </div>
-    </section>
-
-    <!-- 3 Core Layout Modes -->
-    <section class="section" id="layouts">
-      <div class="section-header">
-        <div class="section-eyebrow">Adaptive Layouts</div>
-        <h2 class="section-title">One-Tap Safari Tab Pills.</h2>
-        <p class="section-subtitle">
-          Switch between three specialized layouts in a split-second with sleek capsule tab pills inspired by Apple visionOS and Safari.
-        </p>
-      </div>
-
-      <div class="modes-grid">
-        <!-- Desktop Card -->
-        <div class="mode-card">
-          <div class="mode-badge">
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H4V5h16v14z"/></svg>
-            Desktop Full
-          </div>
-          <h3>Full QWERTY + Numpad</h3>
-          <p>Complete 6-row layout with F1–F12 function row, full numeric keypad, arrow cluster, and quick system modifiers.</p>
-          <div class="mode-img-box">
-            <img src="assets/screenshots/keyboard-desktop-glass.png" alt="Desktop Layout">
-          </div>
-        </div>
-
-        <!-- Compact Card -->
-        <div class="mode-card">
-          <div class="mode-badge">
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M4 6h16v2H4zm2 5h12v2H6zm3 5h6v2H9z"/></svg>
-            Compact Mode
-          </div>
-          <h3>Minimal Distraction-Free</h3>
-          <p>Removes the numpad and distributes key width across the viewport. Ideal for tablet setups and coding on laptops.</p>
-          <div class="mode-img-box">
-            <img src="assets/screenshots/keyboard-compact.png" alt="Compact Layout">
-          </div>
-        </div>
-
-        <!-- Numpad Card -->
-        <div class="mode-card">
-          <div class="mode-badge">
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 4h2v2h-2V7zm0 4h2v2h-2v-2zm-4-4h2v2H7V7zm0 4h2v2H7v-2zm-2 6v-2h14v2H5zm12-6h-2v-2h2v2zm0-4h-2V7h2v2z"/></svg>
-            Dedicated Numpad
-          </div>
-          <h3>Financial & Numeric Entry</h3>
-          <p>Dedicated calculation pad with oversized arithmetic operators, double-zero, backspace, and quick decimal point.</p>
-          <div class="mode-img-box">
-            <img src="assets/screenshots/keyboard-numpad.png" alt="Numpad Layout">
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Engineered for Touchscreen & Hackintosh -->
-    <section class="section" id="touchscreen">
-      <div class="section-header">
-        <div class="section-eyebrow">Hackintosh & Touch Engineering</div>
-        <h2 class="section-title">Built for Real Touch Displays.</h2>
-        <p class="section-subtitle">
-          Standard virtual keyboards in macOS were never designed for real work on touchscreens. FloatingKeyboard re-engineers the entire experience from the ground up:
-        </p>
-      </div>
-
-      <div class="features-grid">
-        <div class="feature-item">
-          <div class="feature-icon-pod">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-          </div>
-          <div class="feature-content">
-            <h3>Position Locking (Zero Accidental Drags)</h3>
-            <p>Rest your palm or fingers anywhere without accidentally moving the window. Toggle with a single tap on the toolbar amber lock icon.</p>
-          </div>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-icon-pod">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z"/></svg>
-          </div>
-          <div class="feature-content">
-            <h3>Zero Focus Hijacking (Non-Activating Panel)</h3>
-            <p>Engineered using NSPanel with <code>.nonactivatingPanel</code>. Type directly into VS Code, Xcode, Slack, or Safari without ever stealing window focus.</p>
-          </div>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-icon-pod">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
-          </div>
-          <div class="feature-content">
-            <h3>Sticky & Latching Modifiers</h3>
-            <p>Single tap latches ⌘, ⌥, ⌃, or ⇧ with glowing indicator. Double tap locks modifiers for complex shortcuts like ⌘+Shift+4 without awkward finger stretching.</p>
-          </div>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-icon-pod">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg>
-          </div>
-          <div class="feature-content">
-            <h3>Sensible Sizing (Never Blocks Content)</h3>
-            <p>Full screen keyboards make it impossible to see what you type. FloatingKeyboard strictly caps height to 42% of screen height and guarantees zero cutoff.</p>
-          </div>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-icon-pod">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-          </div>
-          <div class="feature-content">
-            <h3>Integrated System Controls</h3>
-            <p>Adjust system volume, screen brightness, and window glass opacity via smooth pill sliders, or toggle Dock visibility with one tap.</p>
-          </div>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-icon-pod">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 2h-4.18C14.4 .84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z"/></svg>
-          </div>
-          <div class="feature-content">
-            <h3>Built-In Clipboard History</h3>
-            <p>Access your copied snippets, text blocks, and URLs directly from the keyboard without third-party clipboard managers.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Download Section -->
-    <section class="download-section" id="download">
-      <div class="download-card">
-        <div class="download-info">
-          <h2>Get FloatingKeyboard for Mac</h2>
-          <p>
-            Download the official DMG installer. Fully packaged with retina drag-and-drop installer, optimized for Apple Silicon and Intel.
-          </p>
-
-          <div class="download-cta-group">
-            <a href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg" class="btn btn-primary btn-large" download>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              Download FloatingKeyboard.dmg
-            </a>
-            <a href="https://github.com/festomanolo/FloatingKeyboard/releases" target="_blank" rel="noopener" class="btn btn-secondary btn-large">
-              GitHub Releases
-            </a>
-            <span style="font-size: 13px; color: var(--text-tertiary);">Direct Release Download • 1.7 MB • Universal macOS 14+</span>
-          </div>
-
-          <div class="dmg-specs">
-            <span><strong>Target:</strong> macOS 14.0+</span>
-            <span><strong>Architecture:</strong> Universal (x86_64 & arm64)</span>
-            <span><strong>License:</strong> MIT</span>
-          </div>
-        </div>
-
-        <div class="dmg-preview-frame">
-          <img src="assets/screenshots/dmg-installer-window.png" alt="FloatingKeyboard DMG Installer Preview">
-        </div>
-      </div>
-
-      <!-- 3-Step Installation Guide -->
-      <div class="section" style="padding-top: 56px; padding-bottom: 0;">
-        <div class="section-header" style="margin-bottom: 32px;">
-          <div class="section-eyebrow">Quick Setup</div>
-          <h2 class="section-title">Installed in 30 Seconds.</h2>
-        </div>
-
-        <div class="install-steps">
-          <div class="step-card">
-            <div class="step-num">1</div>
-            <h4>Open the .DMG</h4>
-            <p>Download and open <code>FloatingKeyboard.dmg</code> to reveal the installer window.</p>
-          </div>
-
-          <div class="step-card">
-            <div class="step-num">2</div>
-            <h4>Drag to Applications</h4>
-            <p>Drag <code>FloatingKeyboard.app</code> into the Applications folder shortcut.</p>
-          </div>
-
-          <div class="step-card">
-            <div class="step-num">3</div>
-            <h4>Grant Accessibility</h4>
-            <p>Launch the app and enable Accessibility permissions in <em>System Settings → Privacy & Security</em> so the keyboard can synthesize keystrokes.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Footer -->
-  <footer class="footer">
-    <div class="footer-content">
-      <div class="brand">
-        <div class="brand-icon" style="width: 28px; height: 28px;">
-          <svg viewBox="0 0 24 24" style="width: 16px; height: 16px;">
-            <path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/>
-          </svg>
-        </div>
-        <span class="brand-name" style="font-size: 15px;">FloatingKeyboard</span>
-      </div>
-
-      <div class="footer-links">
-        <a href="#overview">Overview</a>
-        <a href="#sounds">Sound Engine</a>
-        <a href="#layouts">Layouts</a>
-        <a href="#themes">Themes</a>
-        <a href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg">Download DMG</a>
-      </div>
-
-      <p>© 2026 FloatingKeyboard. Built with precision for macOS & Touchscreen Hackintosh.</p>
+      <dl class="hero__spec">
+        <div><dt>Requires</dt><dd>macOS 15 Sequoia</dd></div>
+        <div><dt>Silicon</dt><dd>Apple&nbsp;+ Intel</dd></div>
+        <div><dt>Licence</dt><dd>MIT, free</dd></div>
+      </dl>
     </div>
-  </footer>
 
-  <script src="app.js"></script>
+    <!-- The typing test: the one interactive centrepiece -->
+    <div class="test" data-r="4" id="test">
+      <div class="test__head">
+        <label class="test__label" for="test-field">Type here to hear the switches</label>
+        <div class="test__switch" role="radiogroup" aria-label="Switch profile">
+          <button type="button" role="radio" aria-checked="true"  class="sw is-on" data-profile="thocky"     style="--sw:#E8705C">Holy Panda</button>
+          <button type="button" role="radio" aria-checked="false" class="sw"       data-profile="clicky"     style="--sw:#4E86E0">MX Blue</button>
+          <button type="button" role="radio" aria-checked="false" class="sw"       data-profile="tactile"    style="--sw:#A8703C">MX Brown</button>
+          <button type="button" role="radio" aria-checked="false" class="sw"       data-profile="futuristic" style="--sw:#9B7BE8">Synth</button>
+        </div>
+      </div>
+
+      <div class="test__field">
+        <input id="test-field" class="test__input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="the quick brown fox…" aria-describedby="test-hint">
+        <canvas class="test__wave" id="wave" aria-hidden="true"></canvas>
+      </div>
+
+      <p class="test__hint" id="test-hint">
+        Real samples, played through the Web Audio graph. The trace is live analyser
+        output, not an animation. <span class="test__count" id="test-count" aria-live="off">0 keys</span>
+      </p>
+    </div>
+
+  </div>
+
+  <figure class="hero__shot" data-r="5">
+    <img src="assets/screenshots/v3-tablet-dark.webp"
+         alt="FloatingKeyboard in Tablet Mode: five rows of large keys running from one edge of the screen to the other, under a toolbar of layouts, sizes and sliders."
+         width="2880" height="864" fetchpriority="high" decoding="async">
+  </figure>
+</section>
+
+<!-- ── 01 Sound ───────────────────────────────────────────────────────── -->
+<section class="sec sec--sound" id="sound">
+  <div class="sec__head">
+    <h2>Four switches, sampled.</h2>
+    <p>
+      A touchscreen gives you nothing back — no travel, no bottom-out, no way to feel
+      that a key registered. Sound is the only channel left, so it has to be good.
+      Several voices play at once, so fast typing overlaps the way a real board does
+      instead of cutting itself off.
+    </p>
+  </div>
+
+  <ul class="bench">
+    <li class="bench__it" style="--sw:#E8705C">
+      <button type="button" class="bench__btn" data-profile="thocky">
+        <span class="bench__stem" aria-hidden="true"></span>
+        <span class="bench__name">Holy Panda</span>
+        <span class="bench__kind">Tactile · deep</span>
+      </button>
+      <p>A low, dense thock. The quietest of the four in the high frequencies, and the easiest to live with in a shared room.</p>
+    </li>
+    <li class="bench__it" style="--sw:#4E86E0">
+      <button type="button" class="bench__btn" data-profile="clicky">
+        <span class="bench__stem" aria-hidden="true"></span>
+        <span class="bench__name">Cherry MX Blue</span>
+        <span class="bench__kind">Clicky · sharp</span>
+      </button>
+      <p>The click jacket, sampled. Unambiguous confirmation that a key went down, which is exactly what a flat sheet of glass can't give you.</p>
+    </li>
+    <li class="bench__it" style="--sw:#A8703C">
+      <button type="button" class="bench__btn" data-profile="tactile">
+        <span class="bench__stem" aria-hidden="true"></span>
+        <span class="bench__name">Cherry MX Brown</span>
+        <span class="bench__kind">Tactile · soft</span>
+      </button>
+      <p>The middle ground. Enough attack to register, little enough to disappear after a minute of typing.</p>
+    </li>
+    <li class="bench__it" style="--sw:#9B7BE8">
+      <button type="button" class="bench__btn" data-profile="futuristic">
+        <span class="bench__stem" aria-hidden="true"></span>
+        <span class="bench__name">Synth</span>
+        <span class="bench__kind">Synthetic</span>
+      </button>
+      <p>Not a real switch. A short synthesised blip for when you want feedback that doesn't pretend to be mechanical.</p>
+    </li>
+  </ul>
+
+  <div class="pad">
+    <div class="pad__keys" id="pad">
+      <button type="button" class="kc" data-key="Q">Q</button>
+      <button type="button" class="kc" data-key="W">W</button>
+      <button type="button" class="kc" data-key="E">E</button>
+      <button type="button" class="kc" data-key="R">R</button>
+      <button type="button" class="kc" data-key="T">T</button>
+      <button type="button" class="kc" data-key="Y">Y</button>
+      <button type="button" class="kc kc--mod" data-key="CMD"><span aria-hidden="true">⌘</span><span class="vh">Command</span></button>
+      <button type="button" class="kc kc--space" data-key="SPACE">space</button>
+    </div>
+    <p class="pad__note">Press a key. Each one picks a different take from the sample set, so no two presses are identical.</p>
+  </div>
+</section>
+
+<!-- ── 02 Layouts ─────────────────────────────────────────────────────── -->
+<section class="sec sec--layouts" id="layouts">
+  <div class="sec__head">
+    <h2>Five layouts, one tap apart.</h2>
+    <p>Pick the one that fits what you're doing. The pills live in the keyboard's own toolbar, so switching never means opening settings.</p>
+  </div>
+
+  <div class="stage">
+    <div class="stage__seg" role="tablist" aria-label="Layout">
+      <button type="button" role="tab" id="tab-tablet"  aria-selected="true"  aria-controls="panel-layout" class="seg is-on" data-layout="tablet">Tablet</button>
+      <button type="button" role="tab" id="tab-touch"   aria-selected="false" aria-controls="panel-layout" class="seg" data-layout="touch" tabindex="-1">Touch</button>
+      <button type="button" role="tab" id="tab-desktop" aria-selected="false" aria-controls="panel-layout" class="seg" data-layout="desktop" tabindex="-1">Desktop</button>
+      <button type="button" role="tab" id="tab-compact" aria-selected="false" aria-controls="panel-layout" class="seg" data-layout="compact" tabindex="-1">Compact</button>
+      <button type="button" role="tab" id="tab-numpad"  aria-selected="false" aria-controls="panel-layout" class="seg" data-layout="numpad" tabindex="-1">Numpad</button>
+    </div>
+
+    <div class="stage__view" id="panel-layout" role="tabpanel" aria-labelledby="tab-tablet" tabindex="0">
+      <img id="layout-img" src="assets/screenshots/v3-tablet-dark.webp"
+           alt="Tablet layout: five full rows with Tab, Caps, Enter and both Shift keys reaching the screen edges."
+           width="2880" height="864" loading="lazy" decoding="async">
+    </div>
+
+    <dl class="stage__meta" id="layout-meta">
+      <div><dt>Rows</dt><dd id="m-rows">5</dd></div>
+      <div><dt>Keypad</dt><dd id="m-pad">None</dd></div>
+      <div><dt>Best for</dt><dd id="m-for">Typing on a touchscreen</dd></div>
+    </dl>
+    <p class="stage__desc" id="layout-desc">
+      The full keyboard you know from Windows tablets, edge to edge. Numbers, symbols and
+      arrows stay on screen, and Fn turns the number row into F1–F12.
+    </p>
+  </div>
+</section>
+
+<!-- ── 03 Finishes ────────────────────────────────────────────────────── -->
+<section class="sec sec--finishes" id="finishes">
+  <div class="sec__head">
+    <h2>Seven finishes.</h2>
+    <p>All seven, side by side, so you can pick one now rather than cycling through a carousel. Every picture is drawn by the app itself.</p>
+  </div>
+
+  <ol class="swatches">
+    <li class="sws" style="--sw:#B9C2CC">
+      <div class="sws__id"><h3>Glass</h3><p>Frosted and translucent. Reads as part of the system, which is the point.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-glass.webp" alt="Glass finish: pale frosted panel with soft keys and dark legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+    <li class="sws" style="--sw:#00E5F0">
+      <div class="sws__id"><h3>Neon</h3><p>Black chassis, cyan legends. The highest contrast of the seven in a dark room.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-neon.webp" alt="Neon finish: black panel with glowing cyan key legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+    <li class="sws" style="--sw:#FF6A18">
+      <div class="sws__id"><h3>Fire</h3><p>A warm gradient from crimson to amber, with gold legends.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-fire.webp" alt="Fire finish: crimson to amber gradient panel with gold key legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+    <li class="sws" style="--sw:#5E5CE6">
+      <div class="sws__id"><h3>Thunder</h3><p>Midnight indigo with a cooler cast. Easiest on the eyes late at night.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-thunder.webp" alt="Thunder finish: midnight indigo panel with electric blue legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+    <li class="sws" style="--sw:#8E8E93">
+      <div class="sws__id"><h3>Dark</h3><p>Plain, flat and quiet. No tint, no glow.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-dark.webp" alt="Dark finish: flat charcoal panel with light grey legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+    <li class="sws" style="--sw:#F2F2F2">
+      <div class="sws__id"><h3>Light</h3><p>Black on white. The one to use in direct sunlight.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-light.webp" alt="Light finish: white panel with black key legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+    <li class="sws" style="--sw:#E8B23A">
+      <div class="sws__id"><h3>Manolo</h3><p>White keys with a fine outline. Each tap sends a small ripple through the keys around it.</p></div>
+      <div class="sws__img"><img src="assets/screenshots/v3-desktop-manolo.webp" alt="Manolo signature finish: white keys with a fine outline and black legends." width="2240" height="680" loading="lazy" decoding="async"></div>
+    </li>
+  </ol>
+</section>
+
+<!-- ── 04 Touch ───────────────────────────────────────────────────────── -->
+<section class="sec sec--touch" id="touch">
+  <div class="touch__wrap">
+    <div class="touch__claim">
+      <h2>Built for a finger, not a cursor.</h2>
+      <p>
+        Every virtual keyboard on macOS assumes a mouse is driving it. On a real
+        touchscreen that assumption breaks quickly. Here is what was done about it.
+      </p>
+      <a class="btn btn--ghost" href="#install">Install it</a>
+    </div>
+
+    <dl class="facts">
+      <div class="fact">
+        <dt>It never takes your window focus</dt>
+        <dd>
+          Built on an <code>NSPanel</code> with <code>.nonactivatingPanel</code>. Your
+          cursor stays blinking in Xcode while you tap. Nothing to click back into.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>It stays where you put it</dt>
+        <dd>
+          Rest a palm on it and it won't slide across the display. The amber lock in
+          the toolbar pins the panel; tap it again to move the panel around.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>Modifiers latch instead of stretching</dt>
+        <dd>
+          One tap holds ⌘, ⌥, ⌃ or ⇧ for the next key. Two taps lock it. ⌘⇧4 becomes
+          three taps in a row rather than a three-finger stretch across glass.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>It opens when you tap a text field</dt>
+        <dd>
+          In native apps, in browsers, and in Spotlight. Tap the hide key and it stays away
+          until you tap a field again. It also steps aside while Mission Control is open.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>Your windows make room for it</dt>
+        <dd>
+          In Tablet Mode the keyboard takes just under half the screen, and the windows it
+          would cover are fitted above it. Close it and they go back to where they were.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>It suggests words in English and Kiswahili</dt>
+        <dd>
+          Suggestions are worked out on your Mac. Nothing you type is sent anywhere.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>You can type without pressing</dt>
+        <dd>
+          Hold the pointer still over a key to type it, or step through the keys with a
+          single switch.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>Volume, brightness and opacity are on it</dt>
+        <dd>
+          Pill sliders in the toolbar, plus a Dock toggle. On a tablet-style build
+          these are the controls you'd otherwise have no keys for.
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>Your clipboard history is on it too</dt>
+        <dd>
+          The last things you copied, one tap away, without installing a separate
+          clipboard manager to sit alongside it.
+        </dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<!-- ── 05 Install ─────────────────────────────────────────────────────── -->
+<section class="sec sec--install" id="install">
+  <div class="sec__head">
+    <h2>Four steps, about a minute.</h2>
+    <p>No installer, no account, no update agent running in the background.</p>
+  </div>
+
+  <div class="install">
+    <ol class="steps">
+      <li>
+        <h3>Open the disk image</h3>
+        <p>Double-click <code>FloatingKeyboard.dmg</code>. A window opens with the app on the left and Applications on the right.</p>
+      </li>
+      <li>
+        <h3>Drag it to Applications</h3>
+        <p>Drop the app onto the folder. Updating from an older version? Quit it first, then choose Replace.</p>
+      </li>
+      <li>
+        <h3>Open it, and tell macOS it's fine</h3>
+        <p>macOS blocks the first launch, because the app isn't registered with Apple. Click <em>Done</em>, go to <em>System Settings → Privacy &amp; Security</em>, scroll down and click <em>Open Anyway</em>. You only do this once per version.</p>
+      </li>
+      <li>
+        <h3>Turn on Accessibility</h3>
+        <p>The app opens a setup window that takes you to the right switch and notices when it's on. macOS needs it before any app can type into another.</p>
+      </li>
+    </ol>
+
+    <figure class="install__shot">
+      <img src="assets/screenshots/v3-installer.webp" alt="The installer window: the FloatingKeyboard app on the left, an arrow to the Applications folder on the right, and a note about clicking Open Anyway the first time." width="772" height="596" loading="lazy" decoding="async">
+    </figure>
+  </div>
+
+  <div class="close">
+    <div class="close__cta">
+      <h3>Get FloatingKeyboard</h3>
+      <p>Free and MIT-licensed. The download comes straight from the GitHub release.</p>
+      <div class="close__btns">
+        <a class="btn btn--amber btn--lg" href="https://github.com/festomanolo/FloatingKeyboard/releases/latest/download/FloatingKeyboard.dmg" download>
+          Download the .dmg
+          <em>5.8 MB · Universal</em>
+        </a>
+        <a class="btn btn--ghost btn--lg" href="https://github.com/festomanolo/FloatingKeyboard/releases" target="_blank" rel="noopener">All releases</a>
+      </div>
+    </div>
+
+    <table class="sheet">
+      <caption class="vh">Technical specifications</caption>
+      <tbody>
+        <tr><th scope="row">Requires</th><td>macOS 15 Sequoia or later</td></tr>
+        <tr><th scope="row">Architecture</th><td>Universal — arm64 and x86_64</td></tr>
+        <tr><th scope="row">Download</th><td>5.8 MB</td></tr>
+        <tr><th scope="row">Window</th><td>Non-activating <code>NSPanel</code></td></tr>
+        <tr><th scope="row">Languages</th><td>English, Kiswahili</td></tr>
+        <tr><th scope="row">Layouts</th><td>Tablet, Touch, Desktop, Compact, Numpad</td></tr>
+        <tr><th scope="row">Finishes</th><td>Seven</td></tr>
+        <tr><th scope="row">Sound</th><td>Four profiles</td></tr>
+        <tr><th scope="row">Permission</th><td>Accessibility</td></tr>
+        <tr><th scope="row">Licence</th><td>MIT</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+
+<!-- ── Footer ─────────────────────────────────────────────────────────── -->
+<footer class="foot">
+  <div class="foot__in">
+    <a class="wordmark wordmark--sm" href="#top">
+      <svg class="wordmark__cap" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="4.5" width="29" height="23" rx="6" class="cap-body"/>
+        <rect x="5.5" y="8" width="21" height="13" rx="3.5" class="cap-face"/>
+        <path d="M17.6 10.4l-4.4 5.6h2.8l-1.2 4.2 4.6-5.9h-2.9z" class="cap-bolt"/>
+      </svg>
+      <span>FloatingKeyboard</span>
+    </a>
+    <nav class="foot__nav" aria-label="Footer">
+      <a href="#sound">Sound</a>
+      <a href="#layouts">Layouts</a>
+      <a href="#finishes">Finishes</a>
+      <a href="#touch">Touch</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/festomanolo/FloatingKeyboard" target="_blank" rel="noopener">Source</a>
+    </nav>
+    <p class="foot__note">MIT-licensed. Built for macOS and touchscreen Hackintosh.</p>
+  </div>
+</footer>
+
+<script src="app.js?v=3.0.0"></script>
 </body>
 </html>
