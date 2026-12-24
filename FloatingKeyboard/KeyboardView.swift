@@ -1352,7 +1352,7 @@ struct InlineAboutView: View {
                         
                         // App Info
                         VStack(alignment: .leading, spacing: 12) {
-                            InfoRow(icon: "keyboard.fill", title: "FloatingKeyboard", subtitle: "v1.0.0")
+                            InfoRow(icon: "keyboard.fill", title: "FloatingKeyboard", subtitle: "Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                             InfoRow(icon: "swift", title: "Built with", subtitle: "Swift 6 + SwiftUI")
                             InfoRow(icon: "apple.logo", title: "Platform", subtitle: "macOS 15+")
                         }

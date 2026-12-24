@@ -801,6 +801,15 @@ struct TabletTests {
         }
     }
 
+    @Test("Setup: out of the disk image first, then the permission, then nothing")
+    func setupSteps() {
+        #expect(SetupStep.current(isOnDiskImage: true, isTrusted: false) == .moveToApplications)
+        #expect(SetupStep.current(isOnDiskImage: true, isTrusted: true) == .moveToApplications)
+        #expect(SetupStep.current(isOnDiskImage: false, isTrusted: false) == .allowAccessibility)
+        #expect(SetupStep.current(isOnDiskImage: false, isTrusted: true) == .ready)
+        #expect(!SetupStep.isOnDiskImage)
+    }
+
     @Test("Mission Control puts the keyboard aside and brings it back unchanged")
     func missionControl() {
         let panel = KeyboardPanel()
